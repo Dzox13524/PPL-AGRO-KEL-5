@@ -543,25 +543,21 @@
         return { ok: res.ok, status: res.status, json };
     }
 
-    function renderSvgChart(chartData) {
-        const labels = Array.isArray(chartData?.labels) ? chartData.labels : [];
-        const series = chartData?.series || {};
-        const actualRaw = Array.isArray(series.tinggi_cm) ? series.tinggi_cm : [];
-        const idealRaw = Array.isArray(series.ideal_height_cm) ? series.ideal_height_cm : [];
-
+    function renderSvgChart(records) {
+        const list = Array.isArray(records) ? records : [];
         const pts = [];
         const allVals = [1];
-        const count = Math.min(labels.length, actualRaw.length);
-        for (let i = 0; i < count; i++) {
-            const val = Number(actualRaw[i]);
+        for (let i = 0; i < list.length; i++) {
+            const rec = list[i];
+            if (rec?.tinggi_cm === null || rec?.tinggi_cm === undefined) continue;
+            const val = Number(rec.tinggi_cm);
             if (!Number.isFinite(val)) continue;
-            const idealVal = idealRaw[i] !== null && idealRaw[i] !== undefined ? Number(idealRaw[i]) : null;
+            const idealVal = rec.ideal_height_cm !== null && rec.ideal_height_cm !== undefined ? Number(rec.ideal_height_cm) : null;
             allVals.push(val);
             if (idealVal !== null && Number.isFinite(idealVal)) {
                 allVals.push(idealVal);
             }
-            const rawLbl = String(labels[i] || '').replace(/^(?:H-|HST\s*)(\d+)$/i, 'Hari $1');
-            pts.push({ label: rawLbl, actual: val, ideal: idealVal });
+            pts.push({ label: `Hari ${rec.umur_tanaman ?? 0}`, actual: val, ideal: idealVal });
         }
 
         const maxVal = Math.max(...allVals);
@@ -668,7 +664,7 @@
         return kode && !/demo/i.test(kode) ? kode : 'Tanaman';
     }
 
-    function renderPlantSection(plant, records, meta, chart) {
+    function renderPlantSection(plant, records, meta) {
         const subtitleEl = document.getElementById('chartPlantSubtitle');
         const seriesTitleEl = document.getElementById('chartSeriesTitle');
         const statHeightEl = document.getElementById('statAvgHeight');
@@ -727,7 +723,7 @@
             }
         }
 
-        renderSvgChart(chart);
+        renderSvgChart(safeRecords);
     }
 
     async function selectPlantTab(plantId) {
@@ -746,21 +742,16 @@
         const plant = cachedPlants.find(p => Number(p.id) === activePlantId) || null;
         const cached = cachedPlantDetails[activePlantId];
         if (cached) {
-            renderPlantSection(plant, cached.records, cached.meta, cached.chart);
+            renderPlantSection(plant, cached.records, cached.meta);
         }
 
         try {
-            const [histRes, chartRes] = await Promise.all([
-                apiGet(`/plants/${activePlantId}/growth-history`),
-                apiGet(`/plants/${activePlantId}/growth-chart`),
-            ]);
-
-            if (histRes?.ok && chartRes?.ok) {
+            const histRes = await apiGet(`/plants/${activePlantId}/growth-history`);
+            if (histRes?.ok) {
                 const records = Array.isArray(histRes.json?.data) ? histRes.json.data : [];
                 const meta = histRes.json?.meta || {};
-                const chart = chartRes.json?.data || {};
-                cachedPlantDetails[activePlantId] = { records, meta, chart };
-                renderPlantSection(plant, records, meta, chart);
+                cachedPlantDetails[activePlantId] = { records, meta };
+                renderPlantSection(plant, records, meta);
             }
         } catch (_) {
             // Pertahankan data cache SSR bila backend sedang tidak dapat dijangkau.
@@ -780,8 +771,8 @@
         return m ? Number(m[1]) : 0;
     }
 
-    function updateSummaryCardsFromApi(overview, stocks, stockSummary, diagItems, diagStats) {
-        const plants = Array.isArray(overview?.plants) ? overview.plants : cachedPlants;
+    function updateSummaryCardsFromApi(overview, stocks, stockSummary, diagStats) {
+        const plants = Array.isArray(overview?.plants) && overview.plants.length > 0 ? overview.plants : cachedPlants;
         let totalLubang = 0;
         let actualGrams = 0;
         let estGrams = 0;
@@ -795,7 +786,7 @@
         plants.forEach(p => {
             const lubang = extractLubang(p.keterangan);
             totalLubang += lubang;
-            const latest = p.latest_growth || null;
+            const latest = p.latest_growth || p.latest_growth_record || null;
             const berat = latest && latest.berat_gram !== null && latest.berat_gram !== undefined ? Number(latest.berat_gram) : 0;
             const mult = lubang > 0 ? lubang : 1;
             if (berat > 0) actualGrams += berat * mult;
@@ -856,10 +847,10 @@
             sub1Wrap.classList.toggle('text-emerald-600', lowCount === 0);
         }
 
-        const totalDiag = Array.isArray(diagItems) ? diagItems.length : 0;
+        const totalDiag = Number(diagStats?.total || 0);
         if (totalDiag > 0) {
-            const healthyCount = Number(diagStats?.Healthy || 0);
-            const pct = (healthyCount / totalDiag) * 100;
+            const healthyCount = Number(diagStats?.healthy_count ?? diagStats?.stats_by_label?.Healthy ?? 0);
+            const pct = diagStats?.health_percentage !== undefined ? Number(diagStats.health_percentage) : (healthyCount / totalDiag) * 100;
             setEl('cardHealthValue', formatNum(pct, 1));
             setEl('cardHealthSub1', pct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan');
         } else if (measuredBatches > 0) {
@@ -904,7 +895,7 @@
                 apiGet('/auth/me'),
                 apiGet('/stocks/planted-overview'),
                 apiGet('/stocks?per_page=100'),
-                apiGet('/diagnosis/history?per_page=50'),
+                apiGet('/diagnosis/stats'),
             ]);
 
             if (meRes?.ok && meRes.json?.data) {
@@ -916,8 +907,7 @@
             const overview = overviewRes?.ok ? (overviewRes.json?.data || {}) : {};
             const stocks = stocksRes?.ok ? (stocksRes.json?.data || []) : cachedStocks;
             const stockSummary = overview.stock_summary || stocksRes?.json?.meta?.summary || {};
-            const diagItems = diagRes?.ok ? (diagRes.json?.data || []) : [];
-            const diagStats = diagRes?.json?.meta?.stats_by_label || {};
+            const diagStats = diagRes?.ok ? (diagRes.json?.data || {}) : {};
 
             if (Array.isArray(overview.plants) && overview.plants.length > 0) {
                 cachedPlants = overview.plants;
@@ -927,7 +917,7 @@
                 renderStocksTable(stocks, stockSummary);
             }
 
-            updateSummaryCardsFromApi(overview, cachedStocks, stockSummary, diagItems, diagStats);
+            updateSummaryCardsFromApi(overview, cachedStocks, stockSummary, diagStats);
 
             if (activePlantId) {
                 await selectPlantTab(activePlantId);
@@ -935,37 +925,6 @@
         } catch (_) {
             // Biarkan hasil render server tetap tampil apabila fetch klien gagal.
         }
-    }
-
-    const downloadBtn = document.getElementById('btnDownloadSummary');
-    if (downloadBtn) {
-        downloadBtn.addEventListener('click', () => {
-            const rows = [
-                ['Kategori', 'Kode/Nama', 'Detail', 'Status/Nilai'],
-                ...(cachedPlants || []).map(p => [
-                    'Tanaman',
-                    displayPlantName(p),
-                    p.keterangan || '-',
-                    `Umur ${p.umur_hari ?? 0} hari | Panen ${p.tanggal_panen || '-'} | Tinggi ${p.latest_growth?.tinggi_cm ?? '-'} cm`,
-                ]),
-                ...(cachedStocks || []).map(s => [
-                    `Stok (${s.jenis || '-'})`,
-                    s.nama_barang || '-',
-                    `Min: ${s.stok_minimum ?? 0} ${s.satuan || ''}`,
-                    `${s.jumlah_stok ?? 0} ${s.satuan || ''}`,
-                ]),
-            ];
-            const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `ringkasan-hidara-${new Date().toISOString().slice(0, 10)}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        });
     }
 
     bindTabEvents();

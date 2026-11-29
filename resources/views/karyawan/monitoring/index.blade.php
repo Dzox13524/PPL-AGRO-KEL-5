@@ -471,7 +471,6 @@
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-plant-charts="{{ json_encode($plantCharts ?? [], JSON_UNESCAPED_UNICODE) ?: '{}' }}"
      data-growth-logs="{{ json_encode($growthLogs ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
-     data-diagnosis-items="{{ json_encode($diagnosisItems ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-diagnosis-stats="{{ json_encode($diagnosisStats ?? [], JSON_UNESCAPED_UNICODE) ?: '{}' }}"></div>
 
 @endsection
@@ -488,9 +487,6 @@
 
     const isNonDeletedPlant = p => {
         if (!p || typeof p !== 'object') return false;
-        if (p.deleted_at != null && String(p.deleted_at).trim() !== '') return false;
-        if (p.is_deleted === true || p.is_deleted === 1 || p.is_deleted === '1') return false;
-        if (p.is_active === false || p.is_active === 0 || p.is_active === '0') return false;
         const st = String(p.status || '').toLowerCase().trim();
         return !DELETED_STATUSES.includes(st);
     };
@@ -515,7 +511,6 @@
     let plantsData = readInitialJson('plants', []).filter(isNonDeletedPlant);
     let plantCharts = readInitialJson('plantCharts', {});
     let growthLogs = readInitialJson('growthLogs', []);
-    let diagnosisData = readInitialJson('diagnosisItems', []);
     let diagnosisStats = readInitialJson('diagnosisStats', {});
     let currentTab = 'aktif';
     let currentPeriod = 'full';
@@ -668,10 +663,10 @@
         setEl('statSiapPanenUnit', estKg >= 1000 ? 'Ton' : 'kg');
         setEl('statSiapPanenSub1', nearest ? displayPlantLabel(nearest) : 'Belum ada tanaman');
 
-        const totalDiag = diagnosisData.length;
+        const totalDiag = Number(diagnosisStats?.total || 0);
         if (totalDiag > 0) {
-            const healthy = Number(diagnosisStats?.Healthy || 0);
-            const pct = (healthy / totalDiag) * 100;
+            const healthy = Number(diagnosisStats?.healthy_count ?? diagnosisStats?.stats_by_label?.Healthy ?? 0);
+            const pct = diagnosisStats?.health_percentage !== undefined ? Number(diagnosisStats.health_percentage) : (healthy / totalDiag) * 100;
             setEl('statKesehatan', formatNum(pct, 1));
             setEl('statKesehatanSub1', pct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan');
         } else if (measured > 0) {
@@ -718,15 +713,13 @@
 
     function renderSvgChartForPlant(plantId) {
         const plant = plantsData.find(p => Number(p.id) === Number(plantId)) || null;
-        const data = plantCharts[plantId] || { records: [], meta: {}, chart: {} };
+        const data = plantCharts[plantId] || { records: [], meta: {} };
         const allRecords = Array.isArray(data.records) ? data.records : [];
-        const chartSeries = data.chart?.series || {};
-        const idealAll = Array.isArray(chartSeries.ideal_height_cm) ? chartSeries.ideal_height_cm : [];
 
-        let paired = allRecords.map((r, idx) => ({
+        let paired = allRecords.map(r => ({
             rec: r,
             tinggi: r.tinggi_cm !== null && r.tinggi_cm !== undefined ? Number(r.tinggi_cm) : null,
-            ideal: idealAll[idx] !== null && idealAll[idx] !== undefined ? Number(idealAll[idx]) : null,
+            ideal: r.ideal_height_cm !== null && r.ideal_height_cm !== undefined ? Number(r.ideal_height_cm) : null,
         })).filter(item => item.tinggi !== null && Number.isFinite(item.tinggi));
 
         if (currentPeriod !== 'full' && paired.length > 0) {
@@ -919,26 +912,21 @@
         try {
             const [plRes, diagRes] = await Promise.all([
                 apiRequest('/plants?per_page=100', { method: 'GET' }),
-                apiRequest('/diagnosis/history?per_page=50', { method: 'GET' }),
+                apiRequest('/diagnosis/stats', { method: 'GET' }),
             ]);
             if (plRes?.ok && Array.isArray(plRes.json?.data)) {
                 plantsData = plRes.json.data.filter(isNonDeletedPlant);
             }
-            if (diagRes?.ok) {
-                diagnosisData = Array.isArray(diagRes.json?.data) ? diagRes.json.data : [];
-                diagnosisStats = diagRes.json?.meta?.stats_by_label || {};
+            if (diagRes?.ok && diagRes.json?.data) {
+                diagnosisStats = diagRes.json.data;
             }
 
             const newLogs = [];
             await Promise.all(plantsData.map(async plant => {
-                const [hRes, cRes] = await Promise.all([
-                    apiRequest(`/plants/${plant.id}/growth-history`, { method: 'GET' }),
-                    apiRequest(`/plants/${plant.id}/growth-chart`, { method: 'GET' }),
-                ]);
+                const hRes = await apiRequest(`/plants/${plant.id}/growth-history`, { method: 'GET' });
                 const records = hRes?.ok && Array.isArray(hRes.json?.data) ? hRes.json.data : [];
                 const meta = hRes?.ok ? (hRes.json?.meta || {}) : {};
-                const chart = cRes?.ok ? (cRes.json?.data || {}) : {};
-                plantCharts[plant.id] = { records, meta, chart };
+                plantCharts[plant.id] = { records, meta };
                 records.forEach(r => {
                     newLogs.push({
                         ...r,
@@ -969,15 +957,11 @@
         const pid = sel.value;
         renderSvgChartForPlant(pid);
         try {
-            const [hRes, cRes] = await Promise.all([
-                apiRequest(`/plants/${pid}/growth-history`, { method: 'GET' }),
-                apiRequest(`/plants/${pid}/growth-chart`, { method: 'GET' }),
-            ]);
-            if (hRes?.ok && cRes?.ok) {
+            const hRes = await apiRequest(`/plants/${pid}/growth-history`, { method: 'GET' });
+            if (hRes?.ok) {
                 plantCharts[pid] = {
                     records: hRes.json?.data || [],
                     meta: hRes.json?.meta || {},
-                    chart: cRes.json?.data || {},
                 };
                 renderSvgChartForPlant(pid);
             }

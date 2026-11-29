@@ -15,12 +15,6 @@ abstract class Controller
      */
     protected function isPlantDeleted(array $plant): bool
     {
-        if (!empty($plant['deleted_at']) || !empty($plant['is_deleted'])) {
-            return true;
-        }
-        if (array_key_exists('is_active', $plant) && !$plant['is_active']) {
-            return true;
-        }
         $status = strtolower(trim((string) ($plant['status'] ?? '')));
 
         return in_array($status, self::DELETED_PLANT_STATUSES, true);
