@@ -1,0 +1,623 @@
+@import 'tailwindcss';
+
+@source '../views/**/*.blade.php';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@keyframes floatBlob {
+    0%   { transform: translate(0,0) scale(1); }
+    100% { transform: translate(30px,20px) scale(1.08); }
+}
+
+@keyframes pulseGlow {
+    0%   { transform: translate(-50%,-50%) scale(1);    opacity: 0.8; }
+    100% { transform: translate(-50%,-50%) scale(1.12); opacity: 1; }
+}
+
+@keyframes cardEntrance {
+    0%   { opacity: 0; transform: translateY(28px) scale(0.96); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes stepSlideIn {
+    0%   { opacity: 0; transform: translateX(12px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes stepSlideBack {
+    0%   { opacity: 0; transform: translateX(-12px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes shakeError {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-6px); }
+    40%     { transform: translateX(6px); }
+    60%     { transform: translateX(-4px); }
+    80%     { transform: translateX(4px); }
+}
+
+/* Clip-Wipe (Auth transition: Login -> Dashboard & Logout -> Login) */
+@keyframes clipWipeIn {
+    0% {
+        clip-path: polygon(
+            -24% 0%,
+            -5% 0%,
+            -2.1% 12.5%,
+            -0.8% 25%,
+            -0.5% 37.5%,
+            -0.8% 50%,
+            -2.1% 62.5%,
+            -5% 75%,
+            -9.1% 87.5%,
+            -14% 100%,
+            -24% 100%
+        );
+    }
+    100% {
+        clip-path: polygon(
+            -24% 0%,
+            110% 0%,
+            112.9% 12.5%,
+            114.2% 25%,
+            114.5% 37.5%,
+            114.2% 50%,
+            112.9% 62.5%,
+            110% 75%,
+            105.9% 87.5%,
+            101% 100%,
+            -24% 100%
+        );
+    }
+}
+
+@keyframes clipWipeOut {
+    0% {
+        clip-path: polygon(
+            -5% 0%,
+            124% 0%,
+            124% 100%,
+            -14% 100%,
+            -9.1% 87.5%,
+            -5% 75%,
+            -2.1% 62.5%,
+            -0.8% 50%,
+            -0.5% 37.5%,
+            -0.8% 25%,
+            -2.1% 12.5%
+        );
+    }
+    100% {
+        clip-path: polygon(
+            110% 0%,
+            124% 0%,
+            124% 100%,
+            101% 100%,
+            105.9% 87.5%,
+            110% 75%,
+            112.9% 62.5%,
+            114.2% 50%,
+            114.5% 37.5%,
+            114.2% 25%,
+            112.9% 12.5%
+        );
+    }
+}
+
+@keyframes curtainBrandIn {
+    0%   { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.96); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes curtainBrandOut {
+    0%   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    100% { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.97); }
+}
+
+/* Slanted Wipe (Post-Login Page Navigation, angle: 12deg ala motion.dev/examples/js-curtains-wipe) */
+@keyframes slashWipeFromRightIn {
+    0%   { transform: translate3d(104%, 0, 0) skewX(-12deg); }
+    100% { transform: translate3d(0, 0, 0) skewX(-12deg); }
+}
+
+@keyframes slashWipeToLeftOut {
+    0%   { transform: translate3d(0, 0, 0) skewX(-12deg); }
+    100% { transform: translate3d(-104%, 0, 0) skewX(-12deg); }
+}
+
+@keyframes slashWipeFromLeftIn {
+    0%   { transform: translate3d(-104%, 0, 0) skewX(-12deg); }
+    100% { transform: translate3d(0, 0, 0) skewX(-12deg); }
+}
+
+@keyframes slashWipeToRightOut {
+    0%   { transform: translate3d(0, 0, 0) skewX(-12deg); }
+    100% { transform: translate3d(104%, 0, 0) skewX(-12deg); }
+}
+
+/* Blob delay utilities */
+.animation-delay-4 { animation-delay: -4s; }
+.animation-delay-8 { animation-delay: -8s; }
+
+/* Step content hidden/shown */
+.step-content            { display: none; animation: stepSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.step-content.active     { display: block; }
+.step-content.slide-back { animation: stepSlideBack 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Error shown state */
+.error-msg      { display: none; animation: shakeError 0.36s ease-in-out both; }
+.error-msg.show { display: flex; }
+
+/* ── 1. Clip-Wipe Green Curtain (Login / Logout) ── */
+.hidara-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    overflow: hidden;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.hidara-curtain-accent,
+.hidara-curtain-main {
+    position: absolute;
+    inset: 0;
+    will-change: clip-path;
+    clip-path: polygon(-30% 0%, -8% 0%, -4.25% 12.5%, -2% 25%, -1.25% 37.5%, -2% 50%, -4.25% 62.5%, -8% 75%, -13.25% 87.5%, -20% 100%, -30% 100%);
+}
+
+.hidara-curtain-accent {
+    background: linear-gradient(125deg, #34d399 0%, #10b981 52%, #059669 100%);
+}
+
+.hidara-curtain-main {
+    background:
+        radial-gradient(1100px circle at 18% 22%, rgba(52, 211, 153, 0.28), transparent 55%),
+        radial-gradient(900px circle at 86% 78%, rgba(16, 185, 129, 0.24), transparent 52%),
+        radial-gradient(700px circle at 52% 48%, rgba(110, 231, 183, 0.12), transparent 60%),
+        linear-gradient(135deg, #073b23 0%, #0f5f38 48%, #168a50 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hidara-curtain-aura {
+    position: absolute;
+    inset: -15%;
+    background:
+        radial-gradient(ellipse 65% 50% at 30% 65%, rgba(167, 243, 208, 0.12), transparent 70%),
+        radial-gradient(ellipse 55% 45% at 72% 28%, rgba(52, 211, 153, 0.14), transparent 70%);
+    filter: blur(28px);
+    pointer-events: none;
+}
+
+.hidara-curtain-brand {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    opacity: 0;
+}
+
+.hidara-curtain-title {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+    line-height: 1;
+}
+
+.hidara-curtain-tag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.34em;
+    color: rgba(220, 252, 231, 0.8);
+}
+
+.hidara-curtain.is-entering {
+    visibility: visible;
+    pointer-events: auto;
+}
+.hidara-curtain.is-entering .hidara-curtain-accent {
+    animation: clipWipeIn 0.29s cubic-bezier(0.45, 0, 0.9, 0.55) both;
+}
+.hidara-curtain.is-entering .hidara-curtain-main {
+    animation: clipWipeIn 0.31s cubic-bezier(0.45, 0, 0.9, 0.55) 0.03s both;
+}
+.hidara-curtain.is-entering .hidara-curtain-brand {
+    animation: curtainBrandIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+html.hidara-wipe-entering .hidara-curtain {
+    visibility: visible;
+    pointer-events: auto;
+}
+html.hidara-wipe-entering .hidara-curtain-accent,
+html.hidara-wipe-entering .hidara-curtain-main {
+    clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+}
+html.hidara-wipe-entering .hidara-curtain-brand {
+    opacity: 1;
+}
+
+.hidara-curtain.is-exiting {
+    visibility: visible;
+    pointer-events: none;
+}
+.hidara-curtain.is-exiting .hidara-curtain-main {
+    animation: clipWipeOut 0.33s cubic-bezier(0.12, 0.8, 0.22, 1) both;
+}
+.hidara-curtain.is-exiting .hidara-curtain-accent {
+    animation: clipWipeOut 0.35s cubic-bezier(0.12, 0.8, 0.22, 1) 0.03s both;
+}
+.hidara-curtain.is-exiting .hidara-curtain-brand {
+    animation: curtainBrandOut 0.12s ease both;
+}
+
+/* ── 2. Fast Slanted Diagonal Wipe Curtain (Post-Login Page Navigation) ── */
+.hidara-slash-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    overflow: hidden;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.hidara-slash-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -12vw;
+    right: -12vw;
+    will-change: transform;
+    background: linear-gradient(125deg, #22c577 0%, #1a9e5f 52%, #147a46 100%);
+    border-left: 3px solid rgba(167, 243, 208, 0.5);
+    border-right: 3px solid rgba(167, 243, 208, 0.5);
+    box-shadow: 0 0 36px rgba(10, 48, 28, 0.2);
+    transform: translate3d(104%, 0, 0) skewX(-12deg);
+}
+
+@media (max-width: 767px) {
+    .hidara-slash-panel {
+        left: -24vw;
+        right: -24vw;
+    }
+}
+
+.hidara-slash-curtain.is-entering {
+    visibility: visible;
+    pointer-events: auto;
+}
+html[data-slash-dir="forward"] .hidara-slash-curtain.is-entering .hidara-slash-panel {
+    animation: slashWipeFromRightIn 0.2s cubic-bezier(0.45, 0, 0.9, 0.55) both;
+}
+html[data-slash-dir="backward"] .hidara-slash-curtain.is-entering .hidara-slash-panel {
+    animation: slashWipeFromLeftIn 0.2s cubic-bezier(0.45, 0, 0.9, 0.55) both;
+}
+
+html.hidara-slash-entering .hidara-slash-curtain {
+    visibility: visible;
+    pointer-events: auto;
+}
+html.hidara-slash-entering .hidara-slash-panel {
+    transform: translate3d(0, 0, 0) skewX(-12deg);
+}
+
+.hidara-slash-curtain.is-exiting {
+    visibility: visible;
+    pointer-events: none;
+}
+html[data-slash-dir="forward"] .hidara-slash-curtain.is-exiting .hidara-slash-panel {
+    animation: slashWipeToLeftOut 0.24s cubic-bezier(0.12, 0.8, 0.22, 1) both;
+}
+html[data-slash-dir="backward"] .hidara-slash-curtain.is-exiting .hidara-slash-panel {
+    animation: slashWipeToRightOut 0.24s cubic-bezier(0.12, 0.8, 0.22, 1) both;
+}
+
+/* Hide scrollbar for touch tabs */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* ── 3. Smooth Scroll Animations & Scroll Progress ── */
+#appMain {
+    scroll-behavior: smooth;
+}
+
+#mobileTopBar {
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+#mobileTopBar.is-scrolled {
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    border-bottom-color: #e2e8f0;
+}
+
+.hidara-scroll-progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 35;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+
+.hidara-scroll-progress.is-active {
+    opacity: 1;
+}
+
+.hidara-scroll-progress > span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #10b981 0%, #147a46 55%, #0e5f38 100%);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+}
+
+.hidara-scroll-top {
+    position: absolute;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 35;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.94);
+    color: #0e5f38;
+    border: 1px solid #d1fae5;
+    box-shadow: 0 8px 24px rgba(14, 95, 56, 0.14);
+    backdrop-filter: blur(8px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(0, 12px, 0) scale(0.9);
+    transition:
+        opacity 0.25s ease,
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.18s ease,
+        color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+.hidara-scroll-top.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.hidara-scroll-top:hover {
+    background: #0e5f38;
+    color: #ffffff;
+    box-shadow: 0 10px 26px rgba(14, 95, 56, 0.24);
+}
+
+.hidara-scroll-top:active {
+    transform: translate3d(0, 0, 0) scale(0.94);
+}
+
+html.hidara-scroll-ready [data-scroll-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+    transition-property: opacity, transform, box-shadow, border-color;
+    transition-duration: 0.54s, 0.54s, 0.18s, 0.18s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), ease, ease;
+    transition-delay: var(--reveal-delay, 0ms), var(--reveal-delay, 0ms), 0ms, 0ms;
+    will-change: opacity, transform;
+}
+
+html.hidara-scroll-ready [data-scroll-reveal="left"] {
+    transform: translate3d(-22px, 0, 0);
+}
+
+html.hidara-scroll-ready [data-scroll-reveal="right"] {
+    transform: translate3d(22px, 0, 0);
+}
+
+html.hidara-scroll-ready [data-scroll-reveal="scale"] {
+    transform: translate3d(0, 14px, 0) scale(0.96);
+}
+
+html.hidara-scroll-ready [data-scroll-reveal].is-revealed {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+html.hidara-scroll-ready [data-scroll-reveal].is-revealed.is-reveal-settled {
+    transform: none;
+    transition-delay: 0ms;
+    will-change: auto;
+}
+
+/* ── 4. Modern Logout Confirmation Modal ── */
+.hidara-logout-backdrop {
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+
+.hidara-logout-card {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.94);
+    transition:
+        opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+}
+
+.hidara-logout-modal.is-open .hidara-logout-backdrop {
+    opacity: 1;
+}
+
+.hidara-logout-modal.is-open .hidara-logout-card {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* ── 5. Leaf Photo Scanning & Result Reveal (Diagnosis) ── */
+@keyframes diagScanSweep {
+    0% {
+        top: 6%;
+        opacity: 0.85;
+    }
+    50% {
+        top: 88%;
+        opacity: 1;
+    }
+    100% {
+        top: 6%;
+        opacity: 0.85;
+    }
+}
+
+@keyframes diagScanGridPulse {
+    0%, 100% {
+        opacity: 0.35;
+    }
+    50% {
+        opacity: 0.75;
+    }
+}
+
+@keyframes diagPulseRing {
+    0% {
+        transform: scale(0.92);
+        opacity: 0.7;
+    }
+    70% {
+        transform: scale(1.18);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1.18);
+        opacity: 0;
+    }
+}
+
+@keyframes diagResultReveal {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0) scale(0.985);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+.diag-scan-grid {
+    background-image:
+        linear-gradient(to right, rgba(16, 185, 129, 0.16) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.16) 1px, transparent 1px);
+    background-size: 20px 20px;
+    animation: diagScanGridPulse 1.4s ease-in-out infinite;
+}
+
+.diag-scan-line {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 3px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent 0%, #6ee7b7 18%, #10b981 50%, #6ee7b7 82%, transparent 100%);
+    box-shadow:
+        0 0 14px 2px rgba(16, 185, 129, 0.8),
+        0 -14px 22px 4px rgba(16, 185, 129, 0.22);
+    animation: diagScanSweep 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    pointer-events: none;
+}
+
+.diag-pulse-ring {
+    animation: diagPulseRing 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.diag-result-enter {
+    animation: diagResultReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes diagMobileModalIn {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 22px, 0) scale(0.96);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes diagFabIn {
+    0% {
+        opacity: 0;
+        transform: scale(0.72);
+    }
+    70% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.diag-mobile-modal-enter {
+    animation: diagMobileModalIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.diag-fab-enter {
+    animation: diagFabIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.diag-fab-snapping {
+    transition:
+        left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.18s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #appMain {
+        scroll-behavior: auto;
+    }
+    .diag-scan-line,
+    .diag-scan-grid,
+    .diag-pulse-ring,
+    .diag-result-enter,
+    .diag-mobile-modal-enter,
+    .diag-fab-enter {
+        animation: none !important;
+    }
+    .diag-fab-snapping {
+        transition: none !important;
+    }
+    .hidara-curtain-accent,
+    .hidara-curtain-main,
+    .hidara-curtain-brand,
+    .hidara-slash-panel,
+    .hidara-scroll-progress,
+    .hidara-scroll-top,
+    .hidara-logout-backdrop,
+    .hidara-logout-card,
+    html.hidara-scroll-ready [data-scroll-reveal] {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}
