@@ -62,12 +62,7 @@
                 <span class="text-xs text-gray-500">Batch</span>
             </div>
             <div class="mt-2.5 sm:mt-3">
-                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
-                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                    <span id="statBatchSub1">{{ $metrics['batch_sub1'] ?? '-' }}</span>
-                </span>
+                <span id="statBatchSub1" class="text-[11px] font-semibold text-emerald-600">{{ $metrics['batch_sub1'] ?? '-' }}</span>
             </div>
         </div>
 
@@ -83,27 +78,32 @@
             </div>
         </div>
 
-        {{-- Card 3: Estimasi Panen --}}
+        {{-- Card 3: Panen Terdekat --}}
         <div class="bg-white rounded-xl border border-gray-100 p-3.5 sm:p-5 shadow-xs hover:shadow-sm transition">
-            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">ESTIMASI PANEN</div>
+            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">PANEN TERDEKAT</div>
             <div class="mt-1.5 sm:mt-2 flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
-                <span id="statSiapPanen" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['panen_value'] ?? '0.0' }}</span>
-                <span id="statSiapPanenUnit" class="text-xs text-gray-500">{{ $metrics['panen_unit'] ?? 'kg' }}</span>
+                <span id="statSiapPanen" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['panen_value'] ?? '-' }}</span>
+                <span id="statSiapPanenUnit" class="text-xs text-gray-500">{{ $metrics['panen_unit'] ?? '' }}</span>
             </div>
             <div class="mt-2.5 sm:mt-3">
-                <span id="statSiapPanenSub1" class="text-[11px] font-semibold text-emerald-600 truncate block">{{ $metrics['panen_sub1'] ?? '-' }}</span>
+                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 max-w-full">
+                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <span id="statSiapPanenSub1" class="truncate">{{ $metrics['panen_sub1'] ?? 'Belum Ada Jadwal' }}</span>
+                </span>
             </div>
         </div>
 
-        {{-- Card 4: Kesehatan Tanaman --}}
+        {{-- Card 4: Temuan Diagnosis --}}
         <div class="bg-white rounded-xl border border-gray-100 p-3.5 sm:p-5 shadow-xs hover:shadow-sm transition">
-            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">KESEHATAN TANAMAN</div>
+            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">TEMUAN DIAGNOSIS</div>
             <div class="mt-1.5 sm:mt-2 flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
-                <span id="statKesehatan" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['health_value'] ?? '0.0' }}</span>
-                <span class="text-xs text-gray-500">%</span>
+                <span id="statDiagnosis" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['diag_value'] ?? '0' }}</span>
+                <span id="statDiagnosisUnit" class="text-xs text-gray-500">{{ $metrics['diag_unit'] ?? 'Kasus' }}</span>
             </div>
             <div class="mt-2.5 sm:mt-3">
-                <span id="statKesehatanSub1" class="text-[11px] font-semibold text-emerald-600">{{ $metrics['health_sub1'] ?? '-' }}</span>
+                <span id="statDiagnosisSub1" class="text-[11px] font-semibold {{ !empty($metrics['diag_warn']) ? 'text-amber-600' : 'text-emerald-600' }}">{{ $metrics['diag_sub1'] ?? 'Belum Ada Diagnosis' }}</span>
             </div>
         </div>
     </div>
@@ -466,50 +466,11 @@
         const finished = plantsData.filter(p => !ACTIVE_STATUSES.includes(p.status));
 
         let totalLubang = 0;
-        let estGrams = 0;
-        let actGrams = 0;
-        let minDays = null;
-        let nearest = null;
+        const phaseCounts = { pembibitan: 0, pertumbuhan: 0, siap_panen: 0 };
+        let nearestDays = null;
+        let nearestPlantName = null;
         let readyCount = 0;
-        const varietasSet = new Set();
-        const phVals = [];
-        const ecVals = [];
-        let optimalBatches = 0;
-        let measuredBatches = 0;
-
-        active.forEach(p => {
-            const lubang = extractLubang(p.keterangan);
-            totalLubang += lubang;
-            if (p.varietas) varietasSet.add(p.varietas);
-
-            const latest = p.latest_growth_record || null;
-            const berat = latest && latest.berat_gram !== null && latest.berat_gram !== undefined ? Number(latest.berat_gram) : 0;
-            const mult = lubang > 0 ? lubang : 1;
-            if (berat > 0) actGrams += berat * mult;
-            estGrams += Math.max(berat, 170) * mult;
-
-            if (p.hari_menuju_panen !== null && p.hari_menuju_panen !== undefined) {
-                const d = Number(p.hari_menuju_panen);
-                if (d <= 0) readyCount++;
-                if (minDays === null || d < minDays) {
-                    minDays = d;
-                    nearest = p;
-                }
-            }
-
-            if (latest) {
-                const ph = latest.ph_air !== null && latest.ph_air !== undefined ? Number(latest.ph_air) : null;
-                const ec = latest.ec !== null && latest.ec !== undefined ? Number(latest.ec) : null;
-                if (ph !== null) phVals.push(ph);
-                if (ec !== null) ecVals.push(ec);
-                if (ph !== null || ec !== null) {
-                    measuredBatches++;
-                    const phOk = ph === null || (ph >= 5.5 && ph <= 6.5);
-                    const ecOk = ec === null || (ec >= 0.8 && ec <= 1.8);
-                    if (phOk && ecOk) optimalBatches++;
-                }
-            }
-        });
+        let readyPlantName = null;
 
         function displayPlantLabel(p) {
             if (!p) return 'Tanaman';
@@ -519,33 +480,77 @@
             return (kode && !/demo/i.test(kode)) ? kode : 'Tanaman';
         }
 
+        active.forEach(p => {
+            const lubang = extractLubang(p.keterangan);
+            totalLubang += lubang;
+
+            if (Object.prototype.hasOwnProperty.call(phaseCounts, p.status)) {
+                phaseCounts[p.status]++;
+            }
+
+            if (p.hari_menuju_panen !== null && p.hari_menuju_panen !== undefined) {
+                const d = Number(p.hari_menuju_panen);
+                if (Number.isFinite(d)) {
+                    const pName = displayPlantLabel(p);
+                    if (d <= 0) {
+                        readyCount++;
+                        if (readyPlantName === null) {
+                            readyPlantName = pName;
+                        }
+                    } else if (nearestDays === null || d < nearestDays) {
+                        nearestDays = d;
+                        nearestPlantName = pName;
+                    }
+                }
+            }
+        });
+
+        const phaseParts = [];
+        if (phaseCounts.pembibitan > 0) phaseParts.push(`${phaseCounts.pembibitan} Pembibitan`);
+        if (phaseCounts.pertumbuhan > 0) phaseParts.push(`${phaseCounts.pertumbuhan} Pertumbuhan`);
+        if (phaseCounts.siap_panen > 0) phaseParts.push(`${phaseCounts.siap_panen} Siap Panen`);
+
         const setEl = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
 
         setEl('statBatchAktif', String(active.length));
-        setEl('statBatchSub1', readyCount > 0 ? `${readyCount} Batch Siap Panen` : (minDays !== null ? `Panen ${minDays} Hari Lagi` : 'Belum Ada Jadwal'));
+        setEl('statBatchSub1', phaseParts.length > 0 ? phaseParts.join(' • ') : 'Belum ada batch aktif');
 
         setEl('statPopulasi', totalLubang > 0 ? formatIntId(totalLubang) : String(active.length));
         setEl('statPopulasiUnit', totalLubang > 0 ? 'Lubang' : 'Batch');
         setEl('statPopulasiSub1', `${active.length} Batch Aktif`);
 
-        const estKg = estGrams / 1000;
-        setEl('statSiapPanen', estKg >= 1000 ? formatNum(estKg / 1000, 2) : formatNum(estKg, 1));
-        setEl('statSiapPanenUnit', estKg >= 1000 ? 'Ton' : 'kg');
-        setEl('statSiapPanenSub1', nearest ? displayPlantLabel(nearest) : 'Belum ada tanaman');
+        if (readyCount > 0) {
+            setEl('statSiapPanen', String(readyCount));
+            setEl('statSiapPanenUnit', 'Batch');
+            setEl('statSiapPanenSub1', readyCount === 1 && readyPlantName ? `Siap Panen (${readyPlantName})` : 'Siap Panen Sekarang');
+        } else if (nearestDays !== null) {
+            setEl('statSiapPanen', String(nearestDays));
+            setEl('statSiapPanenUnit', 'Hari Lagi');
+            setEl('statSiapPanenSub1', nearestPlantName || 'Jadwal Terdekat');
+        } else {
+            setEl('statSiapPanen', '-');
+            setEl('statSiapPanenUnit', '');
+            setEl('statSiapPanenSub1', 'Belum Ada Jadwal');
+        }
 
         const totalDiag = Number(diagnosisStats?.total || 0);
-        if (totalDiag > 0) {
-            const healthyCount = Number(diagnosisStats?.healthy_count ?? diagnosisStats?.stats_by_label?.Healthy ?? 0);
-            const pct = diagnosisStats?.health_percentage !== undefined ? Number(diagnosisStats.health_percentage) : (healthyCount / totalDiag) * 100;
-            setEl('statKesehatan', formatNum(pct, 1));
-            setEl('statKesehatanSub1', pct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan');
-        } else if (measuredBatches > 0) {
-            const pct = (optimalBatches / measuredBatches) * 100;
-            setEl('statKesehatan', formatNum(pct, 1));
-            setEl('statKesehatanSub1', optimalBatches === measuredBatches ? 'Kualitas Air Optimal' : 'Perlu Cek Air');
-        } else {
-            setEl('statKesehatan', '0.0');
-            setEl('statKesehatanSub1', 'Belum Ada Pengamatan');
+        const healthyCount = Number(diagnosisStats?.healthy_count ?? diagnosisStats?.stats_by_label?.Healthy ?? 0);
+        const issueCount = Math.max(0, totalDiag - healthyCount);
+        setEl('statDiagnosis', String(totalDiag > 0 ? issueCount : 0));
+        setEl('statDiagnosisUnit', 'Kasus');
+        const diagSubEl = document.getElementById('statDiagnosisSub1');
+        if (diagSubEl) {
+            if (totalDiag > 0) {
+                diagSubEl.textContent = issueCount > 0
+                    ? `Dari ${totalDiag} Total Diagnosis`
+                    : `Semua ${totalDiag} Diagnosis Sehat`;
+                diagSubEl.classList.toggle('text-amber-600', issueCount > 0);
+                diagSubEl.classList.toggle('text-emerald-600', issueCount === 0);
+            } else {
+                diagSubEl.textContent = 'Belum Ada Diagnosis';
+                diagSubEl.classList.remove('text-amber-600');
+                diagSubEl.classList.add('text-emerald-600');
+            }
         }
 
         const tabActive = document.getElementById('tabActive');

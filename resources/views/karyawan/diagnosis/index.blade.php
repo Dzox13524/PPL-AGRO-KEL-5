@@ -228,11 +228,8 @@
                         <div id="diagCardRecommendation" class="text-xs sm:text-[13px] text-gray-700 mt-2.5 leading-relaxed">-</div>
                     </div>
                     <div id="diagCardStockWrap" class="pt-3 border-t border-emerald-200/60 hidden">
-                        <div class="flex items-center justify-between gap-2 mb-2">
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-700">Rekomendasi Barang (Cek Stok Gudang)</span>
-                            <span id="diagCardStockSummary" class="text-[11px] font-semibold text-gray-500"></span>
-                        </div>
-                        <div id="diagCardStockList" class="space-y-2"></div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-700 block mb-2">Rekomendasi Barang</span>
+                        <div id="diagCardStockList" class="bg-white/90 rounded-xl border border-gray-100 divide-y divide-gray-100 overflow-hidden"></div>
                     </div>
                 </div>
             </div>
@@ -495,11 +492,8 @@
                         <div id="diagMobileRecommendation" class="text-xs text-gray-700 mt-2 leading-relaxed">-</div>
                     </div>
                     <div id="diagMobileStockWrap" class="pt-2.5 border-t border-emerald-200/60 hidden">
-                        <div class="flex items-center justify-between gap-2 mb-2">
-                            <span class="text-[10.5px] font-bold uppercase tracking-wider text-gray-700">Rekomendasi Barang (Stok Gudang)</span>
-                            <span id="diagMobileStockSummary" class="text-[10.5px] font-semibold text-gray-500"></span>
-                        </div>
-                        <div id="diagMobileStockList" class="space-y-2"></div>
+                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-gray-700 block mb-2">Rekomendasi Barang</span>
+                        <div id="diagMobileStockList" class="bg-white/90 rounded-xl border border-gray-100 divide-y divide-gray-100 overflow-hidden"></div>
                     </div>
                 </div>
             </div>
@@ -912,51 +906,40 @@
     function renderStockRecommendationsHtml(item) {
         const recs = Array.isArray(item?.stock_recommendations) ? item.stock_recommendations : [];
         if (recs.length === 0) {
-            return { html: '', summary: '', hasItems: false };
+            return { html: '', hasItems: false };
         }
-        const availCount = recs.filter(r => r.available).length;
-        const buyCount = recs.length - availCount;
-        const summaryParts = [];
-        if (availCount > 0) summaryParts.push(`${availCount} tersedia di gudang`);
-        if (buyCount > 0) summaryParts.push(`${buyCount} perlu membeli`);
 
         const html = recs.map(r => {
             const isAvail = Boolean(r.available);
             const isLow = Boolean(r.is_low_stock);
-            const cardCls = isAvail
-                ? 'bg-white border-emerald-200/90'
-                : 'bg-white border-rose-200/90';
+            const dotCls = isAvail
+                ? (isLow ? 'bg-amber-500' : 'bg-emerald-500')
+                : 'bg-rose-400';
             const badgeCls = isAvail
-                ? (isLow ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200')
-                : 'bg-rose-50 text-rose-700 border-rose-200';
-            const stockLine = isAvail
-                ? `Stok tersedia: <span class="font-bold text-emerald-700">${esc(formatStockQty(r.jumlah_stok))} ${esc(r.satuan || '')}</span>`
-                : (r.inventory_name ? `Stok di gudang habis (0 ${esc(r.satuan || '')})` : 'Belum terdaftar di stok gudang');
+                ? (isLow ? 'bg-amber-50 text-amber-800 border-amber-200/80' : 'bg-emerald-50 text-emerald-700 border-emerald-200/80')
+                : 'bg-rose-50 text-rose-700 border-rose-200/80';
             const title = r.inventory_name || r.product_name;
-            const condTags = Array.isArray(r.for_conditions) && r.for_conditions.length
-                ? `<span class="text-[10.5px] text-gray-500">Untuk: ${esc(r.for_conditions.join(', '))}</span>`
+            const qtyText = (r.jumlah_stok !== null && r.jumlah_stok !== undefined)
+                ? `${formatStockQty(r.jumlah_stok)} ${r.satuan || ''}`.trim()
                 : '';
+            const statusText = isAvail
+                ? (qtyText ? `Tersedia (${qtyText})` : 'Tersedia')
+                : (r.inventory_name ? 'Stok Habis' : 'Perlu Beli');
 
             return `
-                <div class="rounded-xl border ${cardCls} p-3 space-y-1.5 shadow-2xs">
-                    <div class="flex items-start justify-between gap-2 flex-wrap">
-                        <div class="min-w-0">
-                            <div class="text-xs font-bold text-gray-900">${esc(title)}</div>
-                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                                <span class="text-[11px] font-medium text-gray-600">${stockLine}</span>
-                                ${condTags}
-                            </div>
-                        </div>
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border ${badgeCls} shrink-0">
-                            ${esc(r.action_label)}
-                        </span>
+                <div class="flex items-center justify-between gap-2.5 px-3 py-2.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span>
+                        <span class="text-xs font-semibold text-gray-800 truncate">${esc(title)}</span>
                     </div>
-                    <p class="text-[11.5px] text-gray-600 leading-relaxed">${esc(r.usage_tip || r.reason || '')}</p>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${badgeCls} shrink-0">
+                        ${esc(statusText)}
+                    </span>
                 </div>
             `;
         }).join('');
 
-        return { html, summary: summaryParts.join(' • '), hasItems: true };
+        return { html, hasItems: true };
     }
 
     let mobileResultDismissed = false;
@@ -972,7 +955,6 @@
         recommendation: 'diagCardRecommendation',
         recBox: 'diagRecBox',
         stockWrap: 'diagCardStockWrap',
-        stockSummary: 'diagCardStockSummary',
         stockList: 'diagCardStockList',
     };
 
@@ -987,7 +969,6 @@
         recommendation: 'diagMobileRecommendation',
         recBox: 'diagMobileRecBox',
         stockWrap: 'diagMobileStockWrap',
-        stockSummary: 'diagMobileStockSummary',
         stockList: 'diagMobileStockList',
     };
 
@@ -1035,7 +1016,6 @@
         const recEl = document.getElementById(ids.recommendation);
         const recBox = document.getElementById(ids.recBox);
         const stockWrap = document.getElementById(ids.stockWrap);
-        const stockSummary = document.getElementById(ids.stockSummary);
         const stockList = document.getElementById(ids.stockList);
 
         if (plantEl) plantEl.textContent = fields.plantName;
@@ -1060,7 +1040,6 @@
         if (stockWrap && stockList) {
             if (fields.stockInfo.hasItems) {
                 stockWrap.classList.remove('hidden');
-                if (stockSummary) stockSummary.textContent = fields.stockInfo.summary;
                 stockList.innerHTML = fields.stockInfo.html;
             } else {
                 stockWrap.classList.add('hidden');
@@ -1957,11 +1936,8 @@
         document.getElementById('diagDetailTitle').textContent = `Detail Diagnosis (${fields.diagLabel})`;
         const stockSectionHtml = fields.stockInfo.hasItems
             ? `<div class="pt-3 border-t border-gray-200">
-                    <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="text-gray-700 font-bold">Rekomendasi Barang (Stok Gudang):</span>
-                        <span class="text-[11px] font-semibold text-gray-500">${esc(fields.stockInfo.summary)}</span>
-                    </div>
-                    <div class="space-y-2">${fields.stockInfo.html}</div>
+                    <span class="text-gray-700 font-bold block mb-2">Rekomendasi Barang</span>
+                    <div class="bg-white rounded-xl border border-gray-100 divide-y divide-gray-100 overflow-hidden">${fields.stockInfo.html}</div>
                </div>`
             : '';
 

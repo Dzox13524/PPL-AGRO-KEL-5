@@ -63,6 +63,20 @@ class PlantController extends Controller
         return 0;
     }
 
+    private function resolvePlantLabel(array $plant): string
+    {
+        $nama = trim((string) ($plant['nama'] ?? ''));
+        if ($nama !== '') {
+            return $nama;
+        }
+        $kode = trim((string) ($plant['kode_tanaman'] ?? ''));
+        if ($kode !== '' && stripos($kode, 'demo') === false) {
+            return $kode;
+        }
+
+        return 'Tanaman';
+    }
+
     private function computeMetrics(array $plants, array $diagnosisStats): array
     {
         $activePlants = array_values(array_filter(
@@ -75,94 +89,80 @@ class PlantController extends Controller
         ));
 
         $totalLubang = 0;
-        $estimatedTargetGrams = 0.0;
-        $actualBiomassGrams = 0.0;
-        $nearestPlant = null;
-        $minDays = null;
+        $phaseCounts = [
+            'pembibitan' => 0,
+            'pertumbuhan' => 0,
+            'siap_panen' => 0,
+        ];
+        $nearestDays = null;
+        $nearestPlantName = null;
         $readyCount = 0;
-
-        $phVals = [];
-        $optimalBatches = 0;
-        $measuredBatches = 0;
+        $readyPlantName = null;
 
         foreach ($activePlants as $p) {
             $lubang = $this->extractLubangCount($p['keterangan'] ?? null);
             $totalLubang += $lubang;
 
-            $latest = is_array($p['latest_growth_record'] ?? null) ? $p['latest_growth_record'] : null;
-            $berat = $latest && isset($latest['berat_gram']) && is_numeric($latest['berat_gram'])
-                ? (float) $latest['berat_gram']
-                : 0.0;
-            $mult = $lubang > 0 ? $lubang : 1;
-            if ($berat > 0) {
-                $actualBiomassGrams += $berat * $mult;
+            $status = (string) ($p['status'] ?? '');
+            if (array_key_exists($status, $phaseCounts)) {
+                $phaseCounts[$status]++;
             }
-            $estimatedTargetGrams += max($berat, 170.0) * $mult;
 
             if (isset($p['hari_menuju_panen']) && is_numeric($p['hari_menuju_panen'])) {
                 $days = (int) $p['hari_menuju_panen'];
+                $plantName = $this->resolvePlantLabel($p);
                 if ($days <= 0) {
                     $readyCount++;
-                }
-                if ($minDays === null || $days < $minDays) {
-                    $minDays = $days;
-                    $nearestPlant = $p;
-                }
-            }
-
-            if ($latest) {
-                $ph = isset($latest['ph_air']) && is_numeric($latest['ph_air']) ? (float) $latest['ph_air'] : null;
-                $ec = isset($latest['ec']) && is_numeric($latest['ec']) ? (float) $latest['ec'] : null;
-                if ($ph !== null) {
-                    $phVals[] = $ph;
-                }
-                if ($ph !== null || $ec !== null) {
-                    $measuredBatches++;
-                    $phOk = $ph === null || ($ph >= 5.5 && $ph <= 6.5);
-                    $ecOk = $ec === null || ($ec >= 0.8 && $ec <= 1.8);
-                    if ($phOk && $ecOk) {
-                        $optimalBatches++;
+                    if ($readyPlantName === null) {
+                        $readyPlantName = $plantName;
                     }
+                } elseif ($nearestDays === null || $days < $nearestDays) {
+                    $nearestDays = $days;
+                    $nearestPlantName = $plantName;
                 }
             }
         }
 
-        $estKg = $estimatedTargetGrams / 1000.0;
+        $phaseParts = [];
+        if ($phaseCounts['pembibitan'] > 0) {
+            $phaseParts[] = "{$phaseCounts['pembibitan']} Pembibitan";
+        }
+        if ($phaseCounts['pertumbuhan'] > 0) {
+            $phaseParts[] = "{$phaseCounts['pertumbuhan']} Pertumbuhan";
+        }
+        if ($phaseCounts['siap_panen'] > 0) {
+            $phaseParts[] = "{$phaseCounts['siap_panen']} Siap Panen";
+        }
+        $batchSub1 = count($phaseParts) > 0 ? implode(' • ', $phaseParts) : 'Belum ada batch aktif';
 
         if ($readyCount > 0) {
-            $batchSub1 = "{$readyCount} Batch Siap Panen";
-        } elseif ($minDays !== null) {
-            $batchSub1 = "Panen {$minDays} Hari Lagi";
+            $panenValue = (string) $readyCount;
+            $panenUnit = 'Batch';
+            $panenSub1 = $readyCount === 1 && $readyPlantName !== null
+                ? "Siap Panen ({$readyPlantName})"
+                : 'Siap Panen Sekarang';
+        } elseif ($nearestDays !== null) {
+            $panenValue = (string) $nearestDays;
+            $panenUnit = 'Hari Lagi';
+            $panenSub1 = $nearestPlantName ?? 'Jadwal Terdekat';
         } else {
-            $batchSub1 = 'Belum Ada Jadwal';
+            $panenValue = '-';
+            $panenUnit = '';
+            $panenSub1 = 'Belum Ada Jadwal';
         }
 
         $totalDiag = (int) ($diagnosisStats['total'] ?? 0);
         if ($totalDiag > 0) {
             $healthyDiag = (int) ($diagnosisStats['healthy_count'] ?? ($diagnosisStats['stats_by_label']['Healthy'] ?? 0));
-            $healthPct = isset($diagnosisStats['health_percentage'])
-                ? (float) $diagnosisStats['health_percentage']
-                : round(($healthyDiag / $totalDiag) * 100, 1);
-            $healthSub1 = $healthPct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan';
-        } elseif ($measuredBatches > 0) {
-            $healthPct = round(($optimalBatches / $measuredBatches) * 100, 1);
-            $healthSub1 = $optimalBatches === $measuredBatches ? 'Kualitas Air Optimal' : 'Perlu Cek Air';
+            $issueCount = max(0, $totalDiag - $healthyDiag);
+            $diagSub1 = $issueCount > 0
+                ? "Dari {$totalDiag} Total Diagnosis"
+                : "Semua {$totalDiag} Diagnosis Sehat";
+            $diagWarn = $issueCount > 0;
         } else {
-            $healthPct = 0.0;
-            $healthSub1 = 'Belum Ada Pengamatan';
-        }
-
-        $nearestLabel = 'Belum ada tanaman';
-        if ($nearestPlant) {
-            $namaNear = trim((string) ($nearestPlant['nama'] ?? ''));
-            $kodeNear = trim((string) ($nearestPlant['kode_tanaman'] ?? ''));
-            if ($namaNear !== '') {
-                $nearestLabel = $namaNear;
-            } elseif ($kodeNear !== '' && stripos($kodeNear, 'demo') === false) {
-                $nearestLabel = $kodeNear;
-            } else {
-                $nearestLabel = 'Tanaman';
-            }
+            $issueCount = 0;
+            $diagSub1 = 'Belum Ada Diagnosis';
+            $diagWarn = false;
         }
 
         return [
@@ -172,11 +172,13 @@ class PlantController extends Controller
             'populasi_value' => $totalLubang > 0 ? number_format($totalLubang, 0, ',', '.') : (string) count($activePlants),
             'populasi_unit' => $totalLubang > 0 ? 'Lubang' : 'Batch',
             'populasi_sub1' => count($activePlants) . ' Batch Aktif',
-            'panen_value' => $estKg >= 1000 ? number_format($estKg / 1000.0, 2, '.', '') : number_format($estKg, 1, '.', ''),
-            'panen_unit' => $estKg >= 1000 ? 'Ton' : 'kg',
-            'panen_sub1' => $nearestLabel,
-            'health_value' => number_format($healthPct, 1, '.', ''),
-            'health_sub1' => $healthSub1,
+            'panen_value' => $panenValue,
+            'panen_unit' => $panenUnit,
+            'panen_sub1' => $panenSub1,
+            'diag_value' => (string) $issueCount,
+            'diag_unit' => 'Kasus',
+            'diag_sub1' => $diagSub1,
+            'diag_warn' => $diagWarn,
             'active_plants' => $activePlants,
         ];
     }

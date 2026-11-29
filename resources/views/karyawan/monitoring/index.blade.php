@@ -76,51 +76,46 @@
     {{-- Metric Cards (4 Cards) --}}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" data-scroll-grid>
         <div class="bg-white rounded-xl border border-gray-100 p-3.5 sm:p-5 shadow-xs hover:shadow-sm transition">
-            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">BATCH AKTIF</div>
+            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">BATCH DIPANTAU</div>
             <div class="mt-1.5 sm:mt-2 flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
                 <span id="statBatchAktif" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['active_count'] ?? 0 }}</span>
                 <span class="text-xs text-gray-500">Batch</span>
             </div>
             <div class="mt-2.5 sm:mt-3">
-                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
-                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                    <span id="statBatchSub1">{{ $metrics['batch_sub1'] ?? '-' }}</span>
-                </span>
+                <span id="statBatchSub1" class="text-[11px] font-semibold {{ !empty($metrics['batch_warn']) ? 'text-amber-600' : 'text-emerald-600' }}">{{ $metrics['batch_sub1'] ?? '-' }}</span>
             </div>
         </div>
 
         <div class="bg-white rounded-xl border border-gray-100 p-3.5 sm:p-5 shadow-xs hover:shadow-sm transition">
-            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">POPULASI DITANAM</div>
+            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">CATATAN PERTUMBUHAN</div>
             <div class="mt-1.5 sm:mt-2 flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
-                <span id="statPopulasi" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['populasi_value'] ?? '0' }}</span>
-                <span id="statPopulasiUnit" class="text-xs text-gray-500">{{ $metrics['populasi_unit'] ?? 'Lubang' }}</span>
+                <span id="statTotalLogs" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['logs_count'] ?? 0 }}</span>
+                <span class="text-xs text-gray-500">Catatan</span>
             </div>
             <div class="mt-2.5 sm:mt-3">
-                <span id="statPopulasiSub1" class="text-[11px] font-semibold text-emerald-600">{{ $metrics['populasi_sub1'] ?? '-' }}</span>
+                <span id="statTotalLogsSub1" class="text-[11px] font-semibold text-emerald-600 truncate block">{{ $metrics['logs_sub1'] ?? 'Belum ada catatan' }}</span>
             </div>
         </div>
 
         <div class="bg-white rounded-xl border border-gray-100 p-3.5 sm:p-5 shadow-xs hover:shadow-sm transition">
-            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">ESTIMASI PANEN</div>
+            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">RATA-RATA pH AIR</div>
             <div class="mt-1.5 sm:mt-2 flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
-                <span id="statSiapPanen" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['panen_value'] ?? '0.0' }}</span>
-                <span id="statSiapPanenUnit" class="text-xs text-gray-500">{{ $metrics['panen_unit'] ?? 'kg' }}</span>
+                <span id="statAvgPh" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['ph_value'] ?? '-' }}</span>
+                <span class="text-xs text-gray-500">pH</span>
             </div>
             <div class="mt-2.5 sm:mt-3">
-                <span id="statSiapPanenSub1" class="text-[11px] font-semibold text-emerald-600 truncate block">{{ $metrics['panen_sub1'] ?? '-' }}</span>
+                <span id="statAvgPhSub1" class="text-[11px] font-semibold {{ !empty($metrics['ph_warn']) ? 'text-amber-600' : 'text-emerald-600' }}">{{ $metrics['ph_sub1'] ?? 'Belum ada data pH' }}</span>
             </div>
         </div>
 
         <div class="bg-white rounded-xl border border-gray-100 p-3.5 sm:p-5 shadow-xs hover:shadow-sm transition">
-            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">KESEHATAN TANAMAN</div>
+            <div class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">RATA-RATA EC NUTRISI</div>
             <div class="mt-1.5 sm:mt-2 flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
-                <span id="statKesehatan" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['health_value'] ?? '0.0' }}</span>
-                <span class="text-xs text-gray-500">%</span>
+                <span id="statAvgEc" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ $metrics['ec_value'] ?? '-' }}</span>
+                <span class="text-xs text-gray-500">mS/cm</span>
             </div>
             <div class="mt-2.5 sm:mt-3">
-                <span id="statKesehatanSub1" class="text-[11px] font-semibold text-emerald-600">{{ $metrics['health_sub1'] ?? '-' }}</span>
+                <span id="statAvgEcSub1" class="text-[11px] font-semibold {{ !empty($metrics['ec_warn']) ? 'text-amber-600' : 'text-emerald-600' }}">{{ $metrics['ec_sub1'] ?? 'Belum ada data EC' }}</span>
             </div>
         </div>
     </div>
@@ -470,8 +465,7 @@
      class="hidden"
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-plant-charts="{{ json_encode($plantCharts ?? [], JSON_UNESCAPED_UNICODE) ?: '{}' }}"
-     data-growth-logs="{{ json_encode($growthLogs ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
-     data-diagnosis-stats="{{ json_encode($diagnosisStats ?? [], JSON_UNESCAPED_UNICODE) ?: '{}' }}"></div>
+     data-growth-logs="{{ json_encode($growthLogs ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"></div>
 
 @endsection
 
@@ -511,7 +505,6 @@
     let plantsData = readInitialJson('plants', []).filter(isNonDeletedPlant);
     let plantCharts = readInitialJson('plantCharts', {});
     let growthLogs = readInitialJson('growthLogs', []);
-    let diagnosisStats = readInitialJson('diagnosisStats', {});
     let currentTab = 'aktif';
     let currentPeriod = 'full';
     let currentPage = 1;
@@ -603,43 +596,25 @@
 
     function updateCardsAndSelectors() {
         const active = plantsData.filter(p => ACTIVE_STATUSES.includes(p.status));
-        let totalLubang = 0;
-        let estGrams = 0;
-        let actGrams = 0;
-        let minDays = null;
-        let nearest = null;
-        let readyCount = 0;
-        const varietasSet = new Set();
+        let unrecordedCount = 0;
         const phVals = [];
         const ecVals = [];
-        let optimal = 0;
-        let measured = 0;
 
         active.forEach(p => {
-            const m = String(p.keterangan || '').match(/(\d+)\s*lubang/i);
-            const lubang = m ? Number(m[1]) : 0;
-            totalLubang += lubang;
-            if (p.varietas) varietasSet.add(p.varietas);
-            const latest = p.latest_growth_record || null;
-            const berat = latest && latest.berat_gram !== null && latest.berat_gram !== undefined ? Number(latest.berat_gram) : 0;
-            const mult = lubang > 0 ? lubang : 1;
-            if (berat > 0) actGrams += berat * mult;
-            estGrams += Math.max(berat, 170) * mult;
+            const chartRecords = Array.isArray(plantCharts?.[p.id]?.records) ? plantCharts[p.id].records : [];
+            const latest = chartRecords.length > 0
+                ? chartRecords[chartRecords.length - 1]
+                : (p.latest_growth_record || null);
 
-            if (p.hari_menuju_panen !== null && p.hari_menuju_panen !== undefined) {
-                const d = Number(p.hari_menuju_panen);
-                if (d <= 0) readyCount++;
-                if (minDays === null || d < minDays) { minDays = d; nearest = p; }
+            if (!latest && chartRecords.length === 0) {
+                unrecordedCount++;
             }
+
             if (latest) {
                 const ph = latest.ph_air !== null && latest.ph_air !== undefined ? Number(latest.ph_air) : null;
                 const ec = latest.ec !== null && latest.ec !== undefined ? Number(latest.ec) : null;
-                if (ph !== null) phVals.push(ph);
-                if (ec !== null) ecVals.push(ec);
-                if (ph !== null || ec !== null) {
-                    measured++;
-                    if ((ph === null || (ph >= 5.5 && ph <= 6.5)) && (ec === null || (ec >= 0.8 && ec <= 1.8))) optimal++;
-                }
+                if (ph !== null && Number.isFinite(ph)) phVals.push(ph);
+                if (ec !== null && Number.isFinite(ec)) ecVals.push(ec);
             }
         });
 
@@ -653,29 +628,65 @@
 
         const setEl = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
         setEl('statBatchAktif', String(active.length));
-        setEl('statBatchSub1', readyCount > 0 ? `${readyCount} Batch Siap Panen` : (minDays !== null ? `Panen ${minDays} Hari Lagi` : 'Belum Ada Jadwal'));
-        setEl('statPopulasi', totalLubang > 0 ? new Intl.NumberFormat('id-ID').format(totalLubang) : String(active.length));
-        setEl('statPopulasiUnit', totalLubang > 0 ? 'Lubang' : 'Batch');
-        setEl('statPopulasiSub1', `${active.length} Batch Aktif`);
+        const batchSubEl = document.getElementById('statBatchSub1');
+        if (batchSubEl) {
+            if (active.length === 0) {
+                batchSubEl.textContent = 'Belum ada batch aktif';
+                batchSubEl.classList.remove('text-amber-600');
+                batchSubEl.classList.add('text-emerald-600');
+            } else if (unrecordedCount > 0) {
+                batchSubEl.textContent = `${unrecordedCount} Batch Belum Dicatat`;
+                batchSubEl.classList.add('text-amber-600');
+                batchSubEl.classList.remove('text-emerald-600');
+            } else {
+                batchSubEl.textContent = 'Semua Batch Tercatat';
+                batchSubEl.classList.remove('text-amber-600');
+                batchSubEl.classList.add('text-emerald-600');
+            }
+        }
 
-        const estKg = estGrams / 1000;
-        setEl('statSiapPanen', estKg >= 1000 ? formatNum(estKg / 1000, 2) : formatNum(estKg, 1));
-        setEl('statSiapPanenUnit', estKg >= 1000 ? 'Ton' : 'kg');
-        setEl('statSiapPanenSub1', nearest ? displayPlantLabel(nearest) : 'Belum ada tanaman');
+        setEl('statTotalLogs', String(growthLogs.length));
+        const latestLogDate = growthLogs.length > 0 ? growthLogs[0]?.tanggal_pengamatan : null;
+        setEl('statTotalLogsSub1', growthLogs.length > 0
+            ? (latestLogDate ? `Terakhir: ${formatDateTimeId(latestLogDate)}` : 'Tercatat pada sistem')
+            : 'Belum ada catatan');
 
-        const totalDiag = Number(diagnosisStats?.total || 0);
-        if (totalDiag > 0) {
-            const healthy = Number(diagnosisStats?.healthy_count ?? diagnosisStats?.stats_by_label?.Healthy ?? 0);
-            const pct = diagnosisStats?.health_percentage !== undefined ? Number(diagnosisStats.health_percentage) : (healthy / totalDiag) * 100;
-            setEl('statKesehatan', formatNum(pct, 1));
-            setEl('statKesehatanSub1', pct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan');
-        } else if (measured > 0) {
-            const pct = (optimal / measured) * 100;
-            setEl('statKesehatan', formatNum(pct, 1));
-            setEl('statKesehatanSub1', optimal === measured ? 'Kualitas Air Optimal' : 'Perlu Cek Air');
+        const phSubEl = document.getElementById('statAvgPhSub1');
+        if (phVals.length > 0) {
+            const avgPh = phVals.reduce((acc, v) => acc + v, 0) / phVals.length;
+            const isPhOk = avgPh >= 5.5 && avgPh <= 6.5;
+            setEl('statAvgPh', formatNum(avgPh, 1));
+            if (phSubEl) {
+                phSubEl.textContent = isPhOk ? 'Optimal (5.5–6.5)' : 'Perlu Penyesuaian';
+                phSubEl.classList.toggle('text-amber-600', !isPhOk);
+                phSubEl.classList.toggle('text-emerald-600', isPhOk);
+            }
         } else {
-            setEl('statKesehatan', '0.0');
-            setEl('statKesehatanSub1', 'Belum Ada Data');
+            setEl('statAvgPh', '-');
+            if (phSubEl) {
+                phSubEl.textContent = 'Belum ada data pH';
+                phSubEl.classList.remove('text-amber-600');
+                phSubEl.classList.add('text-emerald-600');
+            }
+        }
+
+        const ecSubEl = document.getElementById('statAvgEcSub1');
+        if (ecVals.length > 0) {
+            const avgEc = ecVals.reduce((acc, v) => acc + v, 0) / ecVals.length;
+            const isEcOk = avgEc >= 0.8 && avgEc <= 1.8;
+            setEl('statAvgEc', formatNum(avgEc, 2));
+            if (ecSubEl) {
+                ecSubEl.textContent = isEcOk ? 'Optimal (0.8–1.8)' : 'Perlu Cek Nutrisi';
+                ecSubEl.classList.toggle('text-amber-600', !isEcOk);
+                ecSubEl.classList.toggle('text-emerald-600', isEcOk);
+            }
+        } else {
+            setEl('statAvgEc', '-');
+            if (ecSubEl) {
+                ecSubEl.textContent = 'Belum ada data EC';
+                ecSubEl.classList.remove('text-amber-600');
+                ecSubEl.classList.add('text-emerald-600');
+            }
         }
 
         const tabFinished = document.getElementById('tabFinished');
@@ -910,15 +921,9 @@
 
     async function syncMonitoringFromApi() {
         try {
-            const [plRes, diagRes] = await Promise.all([
-                apiRequest('/plants?per_page=100', { method: 'GET' }),
-                apiRequest('/diagnosis/stats', { method: 'GET' }),
-            ]);
+            const plRes = await apiRequest('/plants?per_page=100', { method: 'GET' });
             if (plRes?.ok && Array.isArray(plRes.json?.data)) {
                 plantsData = plRes.json.data.filter(isNonDeletedPlant);
-            }
-            if (diagRes?.ok && diagRes.json?.data) {
-                diagnosisStats = diagRes.json.data;
             }
 
             const newLogs = [];

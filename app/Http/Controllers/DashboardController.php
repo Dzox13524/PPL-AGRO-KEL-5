@@ -296,6 +296,20 @@ class DashboardController extends Controller
         ];
     }
 
+    private function resolvePlantLabel(array $plant): string
+    {
+        $nama = trim((string) ($plant['nama'] ?? ''));
+        if ($nama !== '') {
+            return $nama;
+        }
+        $kode = trim((string) ($plant['kode_tanaman'] ?? ''));
+        if ($kode !== '' && stripos($kode, 'demo') === false) {
+            return $kode;
+        }
+
+        return 'Tanaman';
+    }
+
     private function buildSummaryCards(
         array $plants,
         array $stocks,
@@ -304,70 +318,44 @@ class DashboardController extends Controller
     ): array {
         $totalBatches = count($plants);
         $totalLubang = 0;
-        $actualBiomassGrams = 0.0;
-        $estimatedTargetGrams = 0.0;
-        $harvestDays = [];
+        $nearestDays = null;
+        $nearestPlantName = null;
         $readyCount = 0;
-        $phValues = [];
-        $ecValues = [];
-        $optimalWaterBatches = 0;
-        $measuredWaterBatches = 0;
+        $readyPlantName = null;
 
         foreach ($plants as $plant) {
             $lubang = $this->extractLubangCount($plant['keterangan'] ?? null);
             $totalLubang += $lubang;
 
-            $latest = is_array($plant['latest_growth'] ?? null)
-                ? $plant['latest_growth']
-                : (is_array($plant['latest_growth_record'] ?? null) ? $plant['latest_growth_record'] : null);
-            $berat = $latest && isset($latest['berat_gram']) && is_numeric($latest['berat_gram'])
-                ? (float) $latest['berat_gram']
-                : 0.0;
-            $multiplier = $lubang > 0 ? $lubang : 1;
-
-            if ($berat > 0) {
-                $actualBiomassGrams += $berat * $multiplier;
-            }
-            $targetPerPlant = max($berat, 170.0);
-            $estimatedTargetGrams += $targetPerPlant * $multiplier;
-
             if (isset($plant['hari_menuju_panen']) && is_numeric($plant['hari_menuju_panen'])) {
                 $days = (int) $plant['hari_menuju_panen'];
-                $harvestDays[] = $days;
+                $plantName = $this->resolvePlantLabel($plant);
                 if ($days <= 0) {
                     $readyCount++;
-                }
-            }
-
-            if ($latest) {
-                $ph = isset($latest['ph_air']) && is_numeric($latest['ph_air']) ? (float) $latest['ph_air'] : null;
-                $ec = isset($latest['ec']) && is_numeric($latest['ec']) ? (float) $latest['ec'] : null;
-                if ($ph !== null) {
-                    $phValues[] = $ph;
-                }
-                if ($ec !== null) {
-                    $ecValues[] = $ec;
-                }
-                if ($ph !== null || $ec !== null) {
-                    $measuredWaterBatches++;
-                    $phOk = $ph === null || ($ph >= 5.5 && $ph <= 6.5);
-                    $ecOk = $ec === null || ($ec >= 0.8 && $ec <= 1.8);
-                    if ($phOk && $ecOk) {
-                        $optimalWaterBatches++;
+                    if ($readyPlantName === null) {
+                        $readyPlantName = $plantName;
                     }
+                } elseif ($nearestDays === null || $days < $nearestDays) {
+                    $nearestDays = $days;
+                    $nearestPlantName = $plantName;
                 }
             }
         }
 
-        $estimatedKg = $estimatedTargetGrams / 1000.0;
-        $actualKg = $actualBiomassGrams / 1000.0;
-        $minDays = count($harvestDays) > 0 ? min($harvestDays) : null;
-
+        // Card 1: Panen Terdekat
         if ($readyCount > 0) {
-            $harvestSub1 = "{$readyCount} Batch Siap Panen";
-        } elseif ($minDays !== null) {
-            $harvestSub1 = "Panen {$minDays} Hari Lagi";
+            $harvestValue = (string) $readyCount;
+            $harvestUnit = 'Batch';
+            $harvestSub1 = $readyCount === 1 && $readyPlantName !== null
+                ? "Siap Panen ({$readyPlantName})"
+                : 'Siap Panen Sekarang';
+        } elseif ($nearestDays !== null) {
+            $harvestValue = (string) $nearestDays;
+            $harvestUnit = 'Hari Lagi';
+            $harvestSub1 = $nearestPlantName ?? 'Jadwal Terdekat';
         } else {
+            $harvestValue = '-';
+            $harvestUnit = '';
             $harvestSub1 = 'Belum Ada Jadwal';
         }
 
@@ -403,35 +391,26 @@ class DashboardController extends Controller
         }
         $nutrientSub2Parts[] = 'Bibit: ' . number_format($totalBibitQty, 0, ',', '.') . ' biji';
 
-        // Card 4: Kesehatan Tanaman
+        // Card 4: Temuan Diagnosis
         $totalDiag = (int) ($diagnosisStats['total'] ?? 0);
         if ($totalDiag > 0) {
             $healthyDiag = (int) ($diagnosisStats['healthy_count'] ?? ($diagnosisStats['stats_by_label']['Healthy'] ?? 0));
-            $healthPct = isset($diagnosisStats['health_percentage'])
-                ? (float) $diagnosisStats['health_percentage']
-                : round(($healthyDiag / $totalDiag) * 100, 1);
-            $healthSub1 = $healthPct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan';
-            $healthSub2 = "{$healthyDiag}/{$totalDiag} Diagnosis Sehat";
-        } elseif ($measuredWaterBatches > 0) {
-            $healthPct = round(($optimalWaterBatches / $measuredWaterBatches) * 100, 1);
-            $avgPh = count($phValues) > 0 ? number_format(array_sum($phValues) / count($phValues), 1) : '-';
-            $avgEc = count($ecValues) > 0 ? number_format(array_sum($ecValues) / count($ecValues), 2) : '-';
-            $healthSub1 = $optimalWaterBatches === $measuredWaterBatches ? 'Kualitas Air Optimal' : 'Perlu Cek Air';
-            $healthSub2 = $optimalWaterBatches === $measuredWaterBatches ? 'Kondisi air terjaga' : 'Kadar air perlu dicek';
+            $issueCount = max(0, $totalDiag - $healthyDiag);
+            $diagSub1 = $issueCount > 0
+                ? "Dari {$totalDiag} Total Diagnosis"
+                : "Semua {$totalDiag} Diagnosis Sehat";
+            $diagWarn = $issueCount > 0;
         } else {
-            $healthPct = 0.0;
-            $healthSub1 = 'Belum Ada Pengamatan';
-            $healthSub2 = 'Menunggu Catatan / Diagnosis';
+            $issueCount = 0;
+            $diagSub1 = 'Belum Ada Diagnosis';
+            $diagWarn = false;
         }
 
         return [
             'harvest' => [
-                'value' => $estimatedKg >= 1000
-                    ? number_format($estimatedKg / 1000.0, 2, '.', '')
-                    : number_format($estimatedKg, 1, '.', ''),
-                'unit' => $estimatedKg >= 1000 ? 'Ton' : 'kg',
+                'value' => $harvestValue,
+                'unit' => $harvestUnit,
                 'sub1' => $harvestSub1,
-                'sub2' => 'Saat ini: ' . number_format($actualKg, 2, '.', '') . ' kg',
             ],
             'active' => [
                 'value' => $totalLubang > 0 ? number_format($totalLubang, 0, ',', '.') : (string) $totalBatches,
@@ -446,11 +425,11 @@ class DashboardController extends Controller
                 'sub1_warn' => $lowStockCount > 0,
                 'sub2' => implode(' • ', $nutrientSub2Parts),
             ],
-            'health' => [
-                'value' => number_format($healthPct, 1, '.', ''),
-                'unit' => '%',
-                'sub1' => $healthSub1,
-                'sub2' => $healthSub2,
+            'diagnosis' => [
+                'value' => (string) $issueCount,
+                'unit' => 'Kasus',
+                'sub1' => $diagSub1,
+                'sub1_warn' => $diagWarn,
             ],
         ];
     }
