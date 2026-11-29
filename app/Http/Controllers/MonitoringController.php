@@ -20,7 +20,6 @@ class MonitoringController extends Controller
         }
 
         $plants = [];
-        $diagnosisItems = [];
         $diagnosisStats = [];
         $apiError = null;
 
@@ -35,12 +34,9 @@ class MonitoringController extends Controller
                 $apiError = $plantsRes->json('message') ?? 'Gagal memuat data tanaman. Silakan coba lagi.';
             }
 
-            $diagRes = BackendApi::get('/diagnosis/history', ['per_page' => 50], $request, $auth['token']);
-            if ($diagRes->successful()) {
-                $diagnosisItems = is_array($diagRes->json('data')) ? $diagRes->json('data') : [];
-                $diagnosisStats = is_array($diagRes->json('meta.stats_by_label'))
-                    ? $diagRes->json('meta.stats_by_label')
-                    : [];
+            $diagRes = BackendApi::get('/diagnosis/stats', [], $request, $auth['token']);
+            if ($diagRes->successful() && is_array($diagRes->json('data'))) {
+                $diagnosisStats = $diagRes->json('data');
             }
         } catch (\Throwable) {
             $apiError = 'Tidak dapat terhubung ke layanan server. Silakan coba lagi.';
@@ -57,7 +53,6 @@ class MonitoringController extends Controller
             $plantId = (int) $pid;
             $records = [];
             $historyMeta = [];
-            $chart = [];
 
             if ($apiError === null) {
                 try {
@@ -65,11 +60,6 @@ class MonitoringController extends Controller
                     if ($histRes->successful()) {
                         $records = is_array($histRes->json('data')) ? $histRes->json('data') : [];
                         $historyMeta = is_array($histRes->json('meta')) ? $histRes->json('meta') : [];
-                    }
-
-                    $chartRes = BackendApi::get("/plants/{$plantId}/growth-chart", [], $request, $auth['token']);
-                    if ($chartRes->successful() && is_array($chartRes->json('data'))) {
-                        $chart = $chartRes->json('data');
                     }
                 } catch (\Throwable) {
                     // Lanjutkan memuat tanaman lain.
@@ -79,8 +69,7 @@ class MonitoringController extends Controller
             $plantCharts[$plantId] = [
                 'records' => $records,
                 'meta' => $historyMeta,
-                'chart' => $chart,
-                'svg' => $this->buildSvgModel($records, $chart),
+                'svg' => $this->buildSvgModel($records),
             ];
 
             foreach ($records as $rec) {
@@ -99,7 +88,7 @@ class MonitoringController extends Controller
             return $cmp !== 0 ? $cmp : ((int) ($b['id'] ?? 0) <=> (int) ($a['id'] ?? 0));
         });
 
-        $metrics = $this->computeSummary($plants, $growthLogs, $diagnosisItems, $diagnosisStats);
+        $metrics = $this->computeSummary($plants, $growthLogs, $diagnosisStats);
         $firstPlant = $metrics['active_plants'][0] ?? ($plants[0] ?? null);
         $firstPlantId = $firstPlant && isset($firstPlant['id']) ? (int) $firstPlant['id'] : null;
 
@@ -110,25 +99,22 @@ class MonitoringController extends Controller
             'firstPlant' => $firstPlant,
             'firstPlantId' => $firstPlantId,
             'metrics' => $metrics,
-            'diagnosisItems' => $diagnosisItems,
             'diagnosisStats' => $diagnosisStats,
             'apiError' => $apiError,
         ]);
     }
 
-    private function buildSvgModel(array $records, array $chart): array
+    private function buildSvgModel(array $records): array
     {
-        $series = is_array($chart['series'] ?? null) ? $chart['series'] : [];
-        $idealRaw = is_array($series['ideal_height_cm'] ?? null) ? $series['ideal_height_cm'] : [];
         $points = [];
         $allVals = [4.0];
 
-        foreach ($records as $idx => $rec) {
+        foreach ($records as $rec) {
             if (!isset($rec['tinggi_cm']) || !is_numeric($rec['tinggi_cm'])) {
                 continue;
             }
             $hVal = (float) $rec['tinggi_cm'];
-            $idealVal = isset($idealRaw[$idx]) && is_numeric($idealRaw[$idx]) ? (float) $idealRaw[$idx] : null;
+            $idealVal = isset($rec['ideal_height_cm']) && is_numeric($rec['ideal_height_cm']) ? (float) $rec['ideal_height_cm'] : null;
             $allVals[] = $hVal;
             if ($idealVal !== null) {
                 $allVals[] = $idealVal;
@@ -199,7 +185,7 @@ class MonitoringController extends Controller
         ];
     }
 
-    private function computeSummary(array $plants, array $growthLogs, array $diagnosisItems, array $diagnosisStats): array
+    private function computeSummary(array $plants, array $growthLogs, array $diagnosisStats): array
     {
         $activePlants = array_values(array_filter(
             $plants,
@@ -248,10 +234,12 @@ class MonitoringController extends Controller
             }
         }
 
-        $totalDiag = count($diagnosisItems);
+        $totalDiag = (int) ($diagnosisStats['total'] ?? 0);
         if ($totalDiag > 0) {
-            $healthy = (int) ($diagnosisStats['Healthy'] ?? 0);
-            $healthPct = round(($healthy / $totalDiag) * 100, 1);
+            $healthy = (int) ($diagnosisStats['healthy_count'] ?? ($diagnosisStats['stats_by_label']['Healthy'] ?? 0));
+            $healthPct = isset($diagnosisStats['health_percentage'])
+                ? (float) $diagnosisStats['health_percentage']
+                : round(($healthy / $totalDiag) * 100, 1);
             $healthSub1 = $healthPct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan';
         } elseif ($measuredWater > 0) {
             $healthPct = round(($optimalWater / $measuredWater) * 100, 1);

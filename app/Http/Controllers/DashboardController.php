@@ -43,7 +43,6 @@ class DashboardController extends Controller
         $plants = [];
         $stockSummary = [];
         $stocks = [];
-        $diagnosisItems = [];
         $diagnosisStats = [];
 
         if ($apiError === null) {
@@ -55,11 +54,16 @@ class DashboardController extends Controller
                     $stockSummary = is_array($overview['stock_summary'] ?? null) ? $overview['stock_summary'] : [];
                 }
 
-                // Jika tidak ada tanaman aktif, muat daftar seluruh tanaman (termasuk dipanen).
+                // Jika tidak ada tanaman aktif, muat daftar seluruh tanaman (termasuk dipanen) dan samakan key latest_growth.
                 if (count($plants) === 0) {
                     $allPlantsRes = BackendApi::get('/plants', ['per_page' => 20], $request, $auth['token']);
                     if ($allPlantsRes->successful() && is_array($allPlantsRes->json('data'))) {
-                        $plants = $this->filterNonDeletedPlants($allPlantsRes->json('data'));
+                        $plants = array_map(static function (array $p): array {
+                            if (!isset($p['latest_growth']) && is_array($p['latest_growth_record'] ?? null)) {
+                                $p['latest_growth'] = $p['latest_growth_record'];
+                            }
+                            return $p;
+                        }, $this->filterNonDeletedPlants($allPlantsRes->json('data')));
                     }
                 }
 
@@ -71,12 +75,9 @@ class DashboardController extends Controller
                     }
                 }
 
-                $diagRes = BackendApi::get('/diagnosis/history', ['per_page' => 50], $request, $auth['token']);
-                if ($diagRes->successful()) {
-                    $diagnosisItems = is_array($diagRes->json('data')) ? $diagRes->json('data') : [];
-                    $diagnosisStats = is_array($diagRes->json('meta.stats_by_label'))
-                        ? $diagRes->json('meta.stats_by_label')
-                        : [];
+                $diagRes = BackendApi::get('/diagnosis/stats', [], $request, $auth['token']);
+                if ($diagRes->successful() && is_array($diagRes->json('data'))) {
+                    $diagnosisStats = $diagRes->json('data');
                 }
             } catch (\Throwable) {
                 $apiError = 'Sebagian data dasbor gagal dimuat. Silakan muat ulang halaman.';
@@ -92,7 +93,6 @@ class DashboardController extends Controller
             $pid = (int) $plantId;
             $records = [];
             $historyMeta = [];
-            $chart = [];
 
             if ($apiError === null) {
                 try {
@@ -100,11 +100,6 @@ class DashboardController extends Controller
                     if ($histRes->successful()) {
                         $records = is_array($histRes->json('data')) ? $histRes->json('data') : [];
                         $historyMeta = is_array($histRes->json('meta')) ? $histRes->json('meta') : [];
-                    }
-
-                    $chartRes = BackendApi::get("/plants/{$pid}/growth-chart", [], $request, $auth['token']);
-                    if ($chartRes->successful() && is_array($chartRes->json('data'))) {
-                        $chart = $chartRes->json('data');
                     }
                 } catch (\Throwable) {
                     // Tetap lanjutkan agar data tanaman/kartu lain tetap tampil.
@@ -114,8 +109,7 @@ class DashboardController extends Controller
             $plantDetails[$pid] = [
                 'records' => $records,
                 'meta' => $historyMeta,
-                'chart' => $chart,
-                'svg' => $this->buildSvgChartModel($chart),
+                'svg' => $this->buildSvgChartModel($records),
             ];
         }
 
@@ -124,10 +118,8 @@ class DashboardController extends Controller
 
         $summaryCards = $this->buildSummaryCards(
             $plants,
-            $overview,
             $stocks,
             $stockSummary,
-            $diagnosisItems,
             $diagnosisStats
         );
 
@@ -140,7 +132,6 @@ class DashboardController extends Controller
             'firstPlantId' => $firstPlantId,
             'stocks' => $stocks,
             'stockSummary' => $stockSummary,
-            'diagnosisItems' => $diagnosisItems,
             'diagnosisStats' => $diagnosisStats,
             'summaryCards' => $summaryCards,
             'apiError' => $apiError,
@@ -213,31 +204,24 @@ class DashboardController extends Controller
         return rtrim(rtrim($formatted, '0'), ',');
     }
 
-    private function buildSvgChartModel(array $chart): array
+    private function buildSvgChartModel(array $records): array
     {
-        $labels = is_array($chart['labels'] ?? null) ? $chart['labels'] : [];
-        $series = is_array($chart['series'] ?? null) ? $chart['series'] : [];
-        $actualRaw = is_array($series['tinggi_cm'] ?? null) ? $series['tinggi_cm'] : [];
-        $idealRaw = is_array($series['ideal_height_cm'] ?? null) ? $series['ideal_height_cm'] : [];
-
         $points = [];
         $allVals = [1.0];
-        $count = min(count($labels), count($actualRaw));
-        for ($i = 0; $i < $count; $i++) {
-            $val = $actualRaw[$i];
-            if ($val === null || !is_numeric($val)) {
+        foreach ($records as $rec) {
+            if (!isset($rec['tinggi_cm']) || !is_numeric($rec['tinggi_cm'])) {
                 continue;
             }
-            $idealVal = isset($idealRaw[$i]) && is_numeric($idealRaw[$i]) ? (float) $idealRaw[$i] : null;
-            $fVal = (float) $val;
+            $fVal = (float) $rec['tinggi_cm'];
+            $idealVal = isset($rec['ideal_height_cm']) && is_numeric($rec['ideal_height_cm'])
+                ? (float) $rec['ideal_height_cm']
+                : null;
             $allVals[] = $fVal;
             if ($idealVal !== null) {
                 $allVals[] = $idealVal;
             }
-            $rawLabel = trim((string) $labels[$i]);
-            $cleanLabel = preg_replace('/^(?:H-|HST\s*)(\d+)$/i', 'Hari $1', $rawLabel) ?: $rawLabel;
             $points[] = [
-                'label' => $cleanLabel,
+                'label' => 'Hari ' . ($rec['umur_tanaman'] ?? 0),
                 'actual' => $fVal,
                 'ideal' => $idealVal,
             ];
@@ -314,10 +298,8 @@ class DashboardController extends Controller
 
     private function buildSummaryCards(
         array $plants,
-        array $overview,
         array $stocks,
         array $stockSummary,
-        array $diagnosisItems,
         array $diagnosisStats
     ): array {
         $totalBatches = count($plants);
@@ -335,7 +317,9 @@ class DashboardController extends Controller
             $lubang = $this->extractLubangCount($plant['keterangan'] ?? null);
             $totalLubang += $lubang;
 
-            $latest = is_array($plant['latest_growth'] ?? null) ? $plant['latest_growth'] : null;
+            $latest = is_array($plant['latest_growth'] ?? null)
+                ? $plant['latest_growth']
+                : (is_array($plant['latest_growth_record'] ?? null) ? $plant['latest_growth_record'] : null);
             $berat = $latest && isset($latest['berat_gram']) && is_numeric($latest['berat_gram'])
                 ? (float) $latest['berat_gram']
                 : 0.0;
@@ -420,10 +404,12 @@ class DashboardController extends Controller
         $nutrientSub2Parts[] = 'Bibit: ' . number_format($totalBibitQty, 0, ',', '.') . ' biji';
 
         // Card 4: Kesehatan Tanaman
-        $totalDiag = count($diagnosisItems);
+        $totalDiag = (int) ($diagnosisStats['total'] ?? 0);
         if ($totalDiag > 0) {
-            $healthyDiag = (int) ($diagnosisStats['Healthy'] ?? 0);
-            $healthPct = round(($healthyDiag / $totalDiag) * 100, 1);
+            $healthyDiag = (int) ($diagnosisStats['healthy_count'] ?? ($diagnosisStats['stats_by_label']['Healthy'] ?? 0));
+            $healthPct = isset($diagnosisStats['health_percentage'])
+                ? (float) $diagnosisStats['health_percentage']
+                : round(($healthyDiag / $totalDiag) * 100, 1);
             $healthSub1 = $healthPct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan';
             $healthSub2 = "{$healthyDiag}/{$totalDiag} Diagnosis Sehat";
         } elseif ($measuredWaterBatches > 0) {

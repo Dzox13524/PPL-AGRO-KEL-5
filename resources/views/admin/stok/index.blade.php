@@ -811,7 +811,6 @@
                 const m = String(p.keterangan || '').match(/(\d+)\s*lubang/i);
                 if (m) totalLubang += Number(m[1]);
             });
-            const varietasCount = Object.keys(overview?.by_varietas || {}).length;
 
             if (statTanamanAktif) statTanamanAktif.textContent = totalLubang > 0 ? formatQty(totalLubang) : String(plants.length);
             if (statTanamanUnit) statTanamanUnit.textContent = totalLubang > 0 ? 'Lubang Tanam' : 'Tanaman';

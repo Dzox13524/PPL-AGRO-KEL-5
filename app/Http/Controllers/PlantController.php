@@ -20,7 +20,6 @@ class PlantController extends Controller
         }
 
         $plants = [];
-        $diagnosisItems = [];
         $diagnosisStats = [];
         $apiError = null;
 
@@ -35,22 +34,18 @@ class PlantController extends Controller
                 $apiError = $plantsRes->json('message') ?? 'Gagal memuat data tanaman. Silakan coba lagi.';
             }
 
-            $diagRes = BackendApi::get('/diagnosis/history', ['per_page' => 50], $request, $auth['token']);
-            if ($diagRes->successful()) {
-                $diagnosisItems = is_array($diagRes->json('data')) ? $diagRes->json('data') : [];
-                $diagnosisStats = is_array($diagRes->json('meta.stats_by_label'))
-                    ? $diagRes->json('meta.stats_by_label')
-                    : [];
+            $diagRes = BackendApi::get('/diagnosis/stats', [], $request, $auth['token']);
+            if ($diagRes->successful() && is_array($diagRes->json('data'))) {
+                $diagnosisStats = $diagRes->json('data');
             }
         } catch (\Throwable) {
             $apiError = 'Tidak dapat terhubung ke layanan server. Silakan coba lagi.';
         }
 
-        $metrics = $this->computeMetrics($plants, $diagnosisItems, $diagnosisStats);
+        $metrics = $this->computeMetrics($plants, $diagnosisStats);
 
         return view('karyawan.tanaman.index', [
             'plants' => $plants,
-            'diagnosisItems' => $diagnosisItems,
             'diagnosisStats' => $diagnosisStats,
             'metrics' => $metrics,
             'apiError' => $apiError,
@@ -68,7 +63,7 @@ class PlantController extends Controller
         return 0;
     }
 
-    private function computeMetrics(array $plants, array $diagnosisItems, array $diagnosisStats): array
+    private function computeMetrics(array $plants, array $diagnosisStats): array
     {
         $activePlants = array_values(array_filter(
             $plants,
@@ -142,10 +137,12 @@ class PlantController extends Controller
             $batchSub1 = 'Belum Ada Jadwal';
         }
 
-        $totalDiag = count($diagnosisItems);
+        $totalDiag = (int) ($diagnosisStats['total'] ?? 0);
         if ($totalDiag > 0) {
-            $healthyDiag = (int) ($diagnosisStats['Healthy'] ?? 0);
-            $healthPct = round(($healthyDiag / $totalDiag) * 100, 1);
+            $healthyDiag = (int) ($diagnosisStats['healthy_count'] ?? ($diagnosisStats['stats_by_label']['Healthy'] ?? 0));
+            $healthPct = isset($diagnosisStats['health_percentage'])
+                ? (float) $diagnosisStats['health_percentage']
+                : round(($healthyDiag / $totalDiag) * 100, 1);
             $healthSub1 = $healthPct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan';
         } elseif ($measuredBatches > 0) {
             $healthPct = round(($optimalBatches / $measuredBatches) * 100, 1);

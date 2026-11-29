@@ -335,7 +335,6 @@
 <div id="tanamanInitialData"
      class="hidden"
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
-     data-diagnosis-items="{{ json_encode($diagnosisItems ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-diagnosis-stats="{{ json_encode($diagnosisStats ?? [], JSON_UNESCAPED_UNICODE) ?: '{}' }}"></div>
 
 @endsection
@@ -351,8 +350,7 @@
     const DELETED_STATUSES = ['deleted', 'dihapus', 'nonaktif', 'inactive'];
 
     function isNonDeletedPlant(p) {
-        if (!p || p.deleted_at || p.is_deleted) return false;
-        if (Object.prototype.hasOwnProperty.call(p, 'is_active') && !p.is_active) return false;
+        if (!p || typeof p !== 'object') return false;
         const st = String(p.status || '').trim().toLowerCase();
         return !DELETED_STATUSES.includes(st);
     }
@@ -369,7 +367,6 @@
     };
 
     let plantsData = readInitialJson('plants', []).filter(isNonDeletedPlant);
-    let diagnosisData = readInitialJson('diagnosisItems', []);
     let diagnosisStats = readInitialJson('diagnosisStats', {});
     let currentTab = 'aktif';
     let currentPage = 1;
@@ -536,10 +533,10 @@
         setEl('statSiapPanenUnit', estKg >= 1000 ? 'Ton' : 'kg');
         setEl('statSiapPanenSub1', nearest ? displayPlantLabel(nearest) : 'Belum ada tanaman');
 
-        const totalDiag = Array.isArray(diagnosisData) ? diagnosisData.length : 0;
+        const totalDiag = Number(diagnosisStats?.total || 0);
         if (totalDiag > 0) {
-            const healthyCount = Number(diagnosisStats?.Healthy || 0);
-            const pct = (healthyCount / totalDiag) * 100;
+            const healthyCount = Number(diagnosisStats?.healthy_count ?? diagnosisStats?.stats_by_label?.Healthy ?? 0);
+            const pct = diagnosisStats?.health_percentage !== undefined ? Number(diagnosisStats.health_percentage) : (healthyCount / totalDiag) * 100;
             setEl('statKesehatan', formatNum(pct, 1));
             setEl('statKesehatanSub1', pct >= 80 ? 'Kondisi Prima' : 'Perlu Penanganan');
         } else if (measuredBatches > 0) {
@@ -559,14 +556,12 @@
 
     function getFilteredPlants() {
         const q = (document.getElementById('batchSearchInput')?.value || '').toLowerCase().trim();
-        const varVal = document.getElementById('varietasFilter')?.value || '';
         const faseVal = document.getElementById('faseFilter')?.value || '';
 
         return plantsData.filter(p => {
             const isActive = ACTIVE_STATUSES.includes(p.status);
             if (currentTab === 'aktif' && !isActive) return false;
             if (currentTab === 'selesai' && isActive) return false;
-            if (varVal && p.varietas !== varVal) return false;
             if (faseVal && p.status !== faseVal) return false;
             if (q) {
                 const hay = `${p.nama || ''} ${p.varietas || ''} ${p.keterangan || ''}`.toLowerCase();
@@ -672,15 +667,14 @@
         try {
             const [plRes, diagRes] = await Promise.all([
                 apiRequest('/plants?per_page=100', { method: 'GET' }),
-                apiRequest('/diagnosis/history?per_page=50', { method: 'GET' }),
+                apiRequest('/diagnosis/stats', { method: 'GET' }),
             ]);
 
             if (plRes?.ok && Array.isArray(plRes.json?.data)) {
                 plantsData = plRes.json.data.filter(isNonDeletedPlant);
             }
-            if (diagRes?.ok) {
-                diagnosisData = Array.isArray(diagRes.json?.data) ? diagRes.json.data : [];
-                diagnosisStats = diagRes.json?.meta?.stats_by_label || {};
+            if (diagRes?.ok && diagRes.json?.data) {
+                diagnosisStats = diagRes.json.data;
             }
 
             updateMetricsAndFilters();
@@ -932,7 +926,6 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('batchSearchInput')?.addEventListener('input', () => { currentPage = 1; renderTable(); });
-        document.getElementById('varietasFilter')?.addEventListener('change', () => { currentPage = 1; renderTable(); });
         document.getElementById('faseFilter')?.addEventListener('change', () => { currentPage = 1; renderTable(); });
         document.getElementById('btnPrevBatch')?.addEventListener('click', () => {
             if (currentPage > 1) { currentPage--; renderTable(); }

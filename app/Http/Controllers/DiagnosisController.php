@@ -17,25 +17,13 @@ class DiagnosisController extends Controller
             return redirect()->route('login');
         }
 
-        $currentUser = $auth['user'] ?? null;
         $plants = [];
         $activePlants = [];
         $diagnoses = [];
-        $statsByLabel = [];
-        $diseases = [];
-        $nutritionConditions = [];
         $apiError = null;
 
         try {
-            $meRes = BackendApi::get('/auth/me', [], $request, $auth['token']);
-            if ($meRes->status() === 401) {
-                return $this->redirectUnauthorized($request);
-            }
-            if ($meRes->successful() && is_array($meRes->json('data'))) {
-                $currentUser = $meRes->json('data');
-            }
-
-            $plantsRes = BackendApi::get('/plants', ['per_page' => 100], $request, $auth['token']);
+            $plantsRes = BackendApi::get('/plants', ['per_page' => 100, 'brief' => 'true'], $request, $auth['token']);
             if ($plantsRes->status() === 401) {
                 return $this->redirectUnauthorized($request);
             }
@@ -48,34 +36,20 @@ class DiagnosisController extends Controller
             }
 
             $histRes = BackendApi::get('/diagnosis/history', ['per_page' => 100], $request, $auth['token']);
+            if ($histRes->status() === 401) {
+                return $this->redirectUnauthorized($request);
+            }
             if ($histRes->successful()) {
                 $diagnoses = is_array($histRes->json('data')) ? $histRes->json('data') : [];
-                $statsByLabel = is_array($histRes->json('meta.stats_by_label'))
-                    ? $histRes->json('meta.stats_by_label')
-                    : [];
-            }
-
-            $disRes = BackendApi::get('/diagnosis/diseases', [], $request, $auth['token']);
-            if ($disRes->successful() && is_array($disRes->json('data'))) {
-                $diseases = $disRes->json('data');
-            }
-
-            $nutRes = BackendApi::get('/diagnosis/nutrition-conditions', [], $request, $auth['token']);
-            if ($nutRes->successful() && is_array($nutRes->json('data'))) {
-                $nutritionConditions = $nutRes->json('data');
             }
         } catch (\Throwable) {
             $apiError = 'Tidak dapat terhubung ke layanan server. Silakan coba lagi.';
         }
 
         return view('karyawan.diagnosis.index', [
-            'currentUser' => $currentUser,
             'plants' => $plants,
             'activePlants' => $activePlants,
             'diagnoses' => $diagnoses,
-            'statsByLabel' => $statsByLabel,
-            'diseases' => $diseases,
-            'nutritionConditions' => $nutritionConditions,
             'apiError' => $apiError,
         ]);
     }

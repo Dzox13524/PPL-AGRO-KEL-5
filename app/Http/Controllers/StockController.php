@@ -85,7 +85,6 @@ class StockController extends Controller
             }
         }
 
-        $varietasCount = count(is_array($overview['by_varietas'] ?? null) ? $overview['by_varietas'] : []);
         $bibitItems = array_values(array_filter($stocks, fn ($s) => ($s['jenis'] ?? '') === 'bibit'));
         $totalBibit = array_sum(array_map(fn ($s) => (float) ($s['jumlah_stok'] ?? 0), $bibitItems));
         $lowBibitCount = count(array_filter($bibitItems, fn ($s) => !empty($s['is_low_stock'])));
