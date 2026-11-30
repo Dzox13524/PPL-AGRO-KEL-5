@@ -14,6 +14,10 @@ return [
     |
     */
 
+    'backend' => [
+        'url' => env('BACKEND_API_URL', env('BACKEND_URL')),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
