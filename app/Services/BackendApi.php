@@ -11,7 +11,12 @@ class BackendApi
 {
     public static function baseUrl(): string
     {
-        return rtrim((string) config('services.backend.url', 'http://127.0.0.1:8000/api/v1'), '/');
+        $configured = config('services.backend.url');
+        $url = is_string($configured) && trim($configured) !== ''
+            ? $configured
+            : 'http://127.0.0.1:8000/api/v1';
+
+        return rtrim($url, '/');
     }
 
     public static function url(string $path = ''): string

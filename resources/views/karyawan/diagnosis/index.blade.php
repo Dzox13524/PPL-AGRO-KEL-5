@@ -203,6 +203,17 @@
                     </div>
                 </div>
 
+                {{-- Low-Confidence / Spot Verification Warning --}}
+                <div id="diagCardWarning" class="hidden rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.84A2 2 0 004.62 19.7h14.76a2 2 0 001.73-3l-7.4-12.84a2 2 0 00-3.42 0z"/>
+                    </svg>
+                    <div class="space-y-0.5 min-w-0">
+                        <span class="font-bold block text-amber-900">Peringatan Verifikasi AI</span>
+                        <p id="diagCardWarningText" class="text-[11.5px] text-amber-800 leading-relaxed"></p>
+                    </div>
+                </div>
+
                 {{-- Clean 2-Column Info --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div class="p-4 bg-[#f8fafc] rounded-2xl border border-gray-100">
@@ -469,6 +480,16 @@
                     </div>
                 </div>
 
+                <div id="diagMobileWarning" class="hidden rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 flex items-start gap-2">
+                    <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.84A2 2 0 004.62 19.7h14.76a2 2 0 001.73-3l-7.4-12.84a2 2 0 00-3.42 0z"/>
+                    </svg>
+                    <div class="space-y-0.5 min-w-0">
+                        <span class="font-bold block text-amber-900">Peringatan Verifikasi AI</span>
+                        <p id="diagMobileWarningText" class="text-[11px] text-amber-800 leading-relaxed"></p>
+                    </div>
+                </div>
+
                 <div class="space-y-3">
                     <div class="p-3.5 bg-[#f8fafc] rounded-2xl border border-gray-100">
                         <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 block">Deteksi Kondisi Nutrisi</span>
@@ -517,6 +538,8 @@
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-diagnoses="{{ json_encode($diagnoses ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"></div>
 
+@include('karyawan.partials.use_stock_modal')
+
 @endsection
 
 @push('scripts')
@@ -524,9 +547,10 @@
 (function () {
     'use strict';
 
+    const configuredBeApiUrl = @json(config('services.backend.url'));
     const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
-    const BE_ORIGIN = `http://${apiHost}:8000`;
-    const BE_API_URL = `${BE_ORIGIN}/api/v1`;
+    const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
+    const BE_ORIGIN = BE_API_URL.replace(/\/api\/v1$/, '');
 
     const ACTIVE_STATUSES = ['pembibitan', 'pertumbuhan', 'siap_panen'];
     const DELETED_STATUSES = ['deleted', 'dihapus', 'nonaktif', 'inactive'];
@@ -848,6 +872,19 @@
         return `${titleHtml}<div class="pt-2.5 mt-2.5 border-t border-gray-200/70 space-y-2"><div class="text-[10.5px] font-bold uppercase tracking-wider text-gray-400">Skor Deteksi AI Nutrisi</div>${barsHtml}</div>`;
     }
 
+    function extractDiseaseWarning(item) {
+        if (item?.disease_warning && String(item.disease_warning).trim()) {
+            return String(item.disease_warning).trim();
+        }
+        const segments = String(item?.keterangan || '').split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
+        for (const seg of segments) {
+            if (/^Peringatan AI:\s*/i.test(seg)) {
+                return seg.replace(/^Peringatan AI:\s*/i, '').trim();
+            }
+        }
+        return '';
+    }
+
     function parseUserAndSystemNotes(rawKet) {
         const text = String(rawKet || '').trim();
         if (!text) return { userNote: '', systemNote: '' };
@@ -857,6 +894,8 @@
         segments.forEach(seg => {
             if (/^Catatan:\s*/i.test(seg)) {
                 userNote = seg.replace(/^Catatan:\s*/i, '').trim();
+            } else if (/^Peringatan AI:\s*/i.test(seg)) {
+                // Ditampilkan di banner Peringatan Verifikasi AI khusus
             } else if (/^Komposisi warna daun:/i.test(seg)) {
                 sysParts.push(seg);
             } else if (!/^\[(Penyakit|Nutrisi)\]/i.test(seg)) {
@@ -925,16 +964,25 @@
             const statusText = isAvail
                 ? (qtyText ? `Tersedia (${qtyText})` : 'Tersedia')
                 : (r.inventory_name ? 'Stok Habis' : 'Perlu Beli');
+            const wholeAvail = Math.floor(Number(r.jumlah_stok || 0));
+            const diagId = Number(item?.id || 0);
+            const invId = Number(r.inventory_item_id || 0);
+            const useBtnHtml = (isAvail && invId > 0 && wholeAvail >= 1)
+                ? `<button type="button" onclick="event.stopPropagation(); window.useDiagnosisStockItem(${invId}, ${diagId})" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#0e5f38] hover:bg-[#0b4e2e] text-white transition cursor-pointer active:scale-95 shrink-0">Pakai</button>`
+                : '';
 
             return `
-                <div class="flex items-center justify-between gap-2.5 px-3 py-2.5">
+                <div class="flex items-center justify-between gap-2 px-3 py-2.5">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span>
                         <span class="text-xs font-semibold text-gray-800 truncate">${esc(title)}</span>
                     </div>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${badgeCls} shrink-0">
-                        ${esc(statusText)}
-                    </span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${badgeCls}">
+                            ${esc(statusText)}
+                        </span>
+                        ${useBtnHtml}
+                    </div>
                 </div>
             `;
         }).join('');
@@ -950,6 +998,8 @@
         badge: 'diagResBadge',
         nutBadge: 'diagResNutBadge',
         image: 'diagResImage',
+        warningWrap: 'diagCardWarning',
+        warningText: 'diagCardWarningText',
         nutrition: 'diagCardNutrition',
         disease: 'diagCardDisease',
         recommendation: 'diagCardRecommendation',
@@ -964,6 +1014,8 @@
         badge: 'diagMobileBadge',
         nutBadge: 'diagMobileNutBadge',
         image: 'diagMobileImage',
+        warningWrap: 'diagMobileWarning',
+        warningText: 'diagMobileWarningText',
         nutrition: 'diagMobileNutrition',
         disease: 'diagMobileDisease',
         recommendation: 'diagMobileRecommendation',
@@ -983,6 +1035,7 @@
         const recFallback = [disRel?.penanganan_awal, nutRel?.penanganan_awal].filter(Boolean).join(' ');
         const recText = (item.rekomendasi || recFallback || 'Pertahankan pemeliharaan rutin.').trim();
         const stockInfo = renderStockRecommendationsHtml(item);
+        const diseaseWarning = extractDiseaseWarning(item);
 
         return {
             isHealthy: isAllHealthy,
@@ -993,6 +1046,7 @@
             plantName: formatPlantName(item),
             metaText: fmtDate(item.tanggal_diagnosis),
             imageUrl: resolveImageUrl(item),
+            diseaseWarning,
             nutHtml: renderNutritionDetailsHtml(item),
             symptomsHtml: renderSymptomsNotesHtml(item),
             recText,
@@ -1011,6 +1065,8 @@
         const badgeEl = document.getElementById(ids.badge);
         const nutBadgeEl = document.getElementById(ids.nutBadge);
         const imgEl = document.getElementById(ids.image);
+        const warnWrap = document.getElementById(ids.warningWrap);
+        const warnText = document.getElementById(ids.warningText);
         const nutEl = document.getElementById(ids.nutrition);
         const disEl = document.getElementById(ids.disease);
         const recEl = document.getElementById(ids.recommendation);
@@ -1029,6 +1085,15 @@
             nutBadgeEl.innerHTML = `<span class="w-2 h-2 rounded-full ${fields.nutMeta.dotCls}"></span><span>Nutrisi: ${esc(fields.nutMeta.shortLabel)}</span>`;
         }
         if (imgEl) imgEl.src = fields.imageUrl;
+        if (warnWrap && warnText) {
+            if (fields.diseaseWarning) {
+                warnWrap.classList.remove('hidden');
+                warnText.textContent = fields.diseaseWarning;
+            } else {
+                warnWrap.classList.add('hidden');
+                warnText.textContent = '';
+            }
+        }
         if (nutEl) nutEl.innerHTML = fields.nutHtml;
         if (disEl) disEl.innerHTML = fields.symptomsHtml;
         if (recEl) recEl.innerHTML = formatNumberedHtml(fields.recText, fields.recBadgeCls);
@@ -1961,6 +2026,7 @@
                 <div class="flex justify-between gap-2"><span class="text-gray-500">Tanaman:</span> <span class="font-bold text-gray-900 text-right">${esc(fields.plantName)}</span></div>
                 <div class="flex justify-between gap-2"><span class="text-gray-500">Waktu Diagnosis:</span> <span class="font-medium text-gray-800 text-right">${esc(fields.metaText)}</span></div>
                 <div class="flex justify-between gap-2 items-center"><span class="text-gray-500">Hasil Penyakit (AI):</span> <span class="font-bold text-emerald-700 text-right">${esc(fields.diagLabel)}${fields.diagConfText ? ' (' + esc(fields.diagConfText) + ')' : ''}</span></div>
+                ${fields.diseaseWarning ? `<div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-[11.5px] text-amber-800 leading-relaxed"><span class="font-bold text-amber-900 block mb-0.5">Peringatan Verifikasi AI</span>${esc(fields.diseaseWarning)}</div>` : ''}
                 <div class="pt-2 border-t border-gray-200"><span class="text-gray-500 block mb-1.5 font-semibold">Deteksi Kondisi Nutrisi:</span><div class="p-3 bg-white rounded-xl border border-gray-100">${fields.nutHtml}</div></div>
                 <div class="pt-2 border-t border-gray-200"><span class="text-gray-500 block mb-1.5 font-semibold">Gejala &amp; Catatan:</span><div class="space-y-2">${fields.symptomsHtml}</div></div>
                 <div class="pt-2 border-t border-gray-200"><span class="text-gray-500 block mb-1 font-semibold">Saran Penanganan:</span><div class="text-gray-800 leading-relaxed">${formatNumberedHtml(fields.recText, fields.recBadgeCls)}</div></div>
@@ -1976,6 +2042,52 @@
             resetId: 'btnDetailZoomReset',
         });
     }
+
+    window.useDiagnosisStockItem = function (stockId, diagId) {
+        const targetItem = diagnosesData.find(d => Number(d.id) === Number(diagId)) || activeDiagnosis;
+        const recs = Array.isArray(targetItem?.stock_recommendations) ? targetItem.stock_recommendations : [];
+        const rec = recs.find(r => Number(r.inventory_item_id) === Number(stockId));
+        const plantName = targetItem ? formatPlantName(targetItem) : 'Tanaman';
+        const diagLabel = targetItem ? formatDiagLabel(targetItem.kelas_diagnosis) : 'Diagnosis';
+
+        if (typeof window.openUseStockModal !== 'function') return;
+        window.openUseStockModal({
+            stockId: Number(stockId),
+            itemName: rec?.inventory_name || rec?.product_name || 'Barang Gudang',
+            availableQty: Number(rec?.jumlah_stok ?? 1),
+            unit: rec?.satuan || 'unit',
+            note: `Penanganan ${diagLabel} pada ${plantName}`,
+            onSuccess: (resData) => {
+                const newQty = Number(resData?.sisa_stok ?? 0);
+                const newLow = Boolean(resData?.is_low_stock);
+                const updateRecs = item => {
+                    if (!item || !Array.isArray(item.stock_recommendations)) return item;
+                    return {
+                        ...item,
+                        stock_recommendations: item.stock_recommendations.map(r => {
+                            if (Number(r.inventory_item_id) !== Number(stockId)) return r;
+                            return {
+                                ...r,
+                                jumlah_stok: newQty,
+                                available: newQty > 0,
+                                is_low_stock: newLow,
+                            };
+                        }),
+                    };
+                };
+                diagnosesData = diagnosesData.map(updateRecs);
+                if (activeDiagnosis) {
+                    activeDiagnosis = updateRecs(activeDiagnosis);
+                    renderResultPanel(activeDiagnosis);
+                }
+                const detailModal = document.getElementById('diagDetailModal');
+                if (detailModal && !detailModal.classList.contains('hidden')) {
+                    const updatedTarget = diagnosesData.find(d => Number(d.id) === Number(targetItem?.id)) || activeDiagnosis;
+                    if (updatedTarget) showModalForItem(updatedTarget);
+                }
+            },
+        });
+    };
 
     window.openActiveDiagnosisModal = function () {
         if (activeDiagnosis) showModalForItem(activeDiagnosis);

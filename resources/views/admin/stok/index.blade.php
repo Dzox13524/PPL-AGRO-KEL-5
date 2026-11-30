@@ -364,7 +364,7 @@
                     <input type="text"
                            id="inputSatuan"
                            list="satuanSuggestions"
-                           placeholder="Contoh: biji / pack / kg"
+                           placeholder="Contoh: ml / gram / biji"
                            class="w-full bg-[#f1f5f9]/70 hover:bg-[#f1f5f9] focus:bg-white border border-transparent focus:border-emerald-500 text-[13.5px] text-gray-800 placeholder-gray-400 px-3.5 py-2.5 rounded-xl transition-all outline-none">
                     <datalist id="satuanSuggestions"></datalist>
                 </div>
@@ -481,8 +481,9 @@
 (function() {
     'use strict';
 
+    const configuredBeApiUrl = @json(config('services.backend.url'));
     const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
-    const BE_API_URL = `http://${apiHost}:8000/api/v1`;
+    const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
 
     function getAuthCookie(name) {
         const prefix = `${name}=`;
@@ -542,7 +543,7 @@
                 iconFilter: 'invert(78%) sepia(61%) saturate(1478%) hue-rotate(359deg) brightness(98%) contrast(92%)',
                 activeClass: 'category-radio-card cursor-pointer border rounded-xl p-2.5 text-center transition flex flex-col items-center justify-center gap-1.5 border-amber-500 bg-amber-50/70 text-amber-900 ring-2 ring-amber-400/30 shadow-xs',
                 badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/60',
-                satuanOptions: ['biji', 'pack', 'gram', 'kg', 'kaleng'],
+                satuanOptions: ['biji', 'gram', 'pack', 'kg', 'kaleng'],
             },
             nutrisi: {
                 categoryName: 'Nutrisi',
@@ -551,7 +552,7 @@
                 iconFilter: 'invert(31%) sepia(98%) saturate(2206%) hue-rotate(213deg) brightness(98%) contrast(97%)',
                 activeClass: 'category-radio-card cursor-pointer border rounded-xl p-2.5 text-center transition flex flex-col items-center justify-center gap-1.5 border-blue-600 bg-blue-50/70 text-blue-900 ring-2 ring-blue-500/30 shadow-xs',
                 badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/60',
-                satuanOptions: ['pack', 'liter', 'kg', 'gram', 'ml', 'botol'],
+                satuanOptions: ['ml', 'gram', 'liter', 'kg', 'pack', 'botol'],
             },
             lainnya: {
                 categoryName: 'Lainnya',
@@ -560,7 +561,7 @@
                 iconFilter: 'none',
                 activeClass: 'category-radio-card cursor-pointer border rounded-xl p-2.5 text-center transition flex flex-col items-center justify-center gap-1.5 border-slate-600 bg-slate-100 text-slate-900 ring-2 ring-slate-400/30 shadow-xs',
                 badgeClass: 'bg-gray-100 text-gray-700 border-gray-200/60',
-                satuanOptions: ['slab', 'pcs', 'pack', 'unit', 'meter'],
+                satuanOptions: ['pcs', 'slab', 'meter', 'pack', 'unit'],
             },
             tanaman: {
                 categoryName: 'Tanaman',

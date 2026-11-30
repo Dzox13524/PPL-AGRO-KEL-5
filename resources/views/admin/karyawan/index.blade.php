@@ -285,8 +285,9 @@
 (function() {
     'use strict';
 
+    const configuredBeApiUrl = @json(config('services.backend.url'));
     const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
-    const BE_API_URL = `http://${apiHost}:8000/api/v1`;
+    const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
 
     function getAuthCookie(name) {
         const prefix = `${name}=`;

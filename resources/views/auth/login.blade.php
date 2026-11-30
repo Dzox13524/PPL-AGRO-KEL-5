@@ -353,10 +353,12 @@
             });
         }
 
-        /* ── Fetch POST Login ke FastAPI BE (:8000) ── */
+        /* ── Fetch POST Login ke FastAPI BE ── */
         async function postLoginToBackend(username, password) {
+            const configuredBeApiUrl = @json(config('services.backend.url'));
             const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
-            const res = await fetch(`http://${apiHost}:8000/api/v1/auth/login`, {
+            const beApiUrl = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
+            const res = await fetch(`${beApiUrl}/auth/login`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
