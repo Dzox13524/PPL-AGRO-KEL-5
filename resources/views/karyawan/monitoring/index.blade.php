@@ -469,6 +469,7 @@
 
 <div id="monitoringInitialData"
      class="hidden"
+     data-be-api-url="{{ config('services.backend.url') ?? '' }}"
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-plant-charts="{{ json_encode($plantCharts ?? [], JSON_UNESCAPED_UNICODE) ?: '{}' }}"
      data-growth-logs="{{ json_encode($growthLogs ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"></div>
@@ -482,7 +483,8 @@
 (function () {
     'use strict';
 
-    const configuredBeApiUrl = @json(config('services.backend.url'));
+    const initialDataEl = document.getElementById('monitoringInitialData');
+    const configuredBeApiUrl = (initialDataEl?.dataset?.beApiUrl || '').trim();
     const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
     const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
     const ACTIVE_STATUSES = ['pembibitan', 'pertumbuhan', 'siap_panen'];
@@ -500,7 +502,6 @@
         return ACTIVE_STATUSES.includes(st);
     };
 
-    const initialDataEl = document.getElementById('monitoringInitialData');
     const readInitialJson = (key, fallback) => {
         const raw = initialDataEl?.dataset?.[key];
         if (!raw) return fallback;

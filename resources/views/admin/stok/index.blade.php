@@ -471,6 +471,7 @@
 
 <div id="stokInitialData"
      class="hidden"
+     data-be-api-url="{{ config('services.backend.url') ?? '' }}"
      data-overview="{{ json_encode($overview ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-stocks="{{ json_encode($stocks ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
@@ -481,7 +482,7 @@
 (function() {
     'use strict';
 
-    const configuredBeApiUrl = @json(config('services.backend.url'));
+    const configuredBeApiUrl = (document.getElementById('stokInitialData')?.dataset?.beApiUrl || '').trim();
     const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
     const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
 
