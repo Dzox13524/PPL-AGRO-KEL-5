@@ -1,6 +1,6 @@
 @extends('layouts.karyawan', ['active' => 'monitoring'])
 
-@section('title', 'Pemantauan & Catatan Pertumbuhan')
+@section('title', 'Monitoring')
 
 @section('content')
 @php
@@ -361,10 +361,8 @@
         <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 text-left">
             <div class="flex items-center justify-between pb-4 border-b border-gray-100">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-[#0e5f38] flex items-center justify-center">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-                        </svg>
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+                        <img src="/icons/icon_garden.png" alt="Catat Pertumbuhan Harian" class="w-5 h-5 object-contain">
                     </div>
                     <h3 id="logModalTitle" class="text-base font-bold text-gray-900">Catat Pertumbuhan Harian</h3>
                 </div>
@@ -375,7 +373,7 @@
                 </button>
             </div>
 
-            <form id="addLogForm" onsubmit="handleSaveLog(event)" class="mt-4 space-y-4">
+            <form id="addLogForm" onsubmit="handleSaveLog(event)" novalidate class="mt-4 space-y-4">
                 <input type="hidden" id="logFormMode" value="tambah">
                 <input type="hidden" id="editLogId" value="">
 
@@ -392,45 +390,45 @@
                     </div>
                     <div>
                         <label for="logTanggal" class="block text-xs font-semibold text-gray-700 mb-1">Tanggal Pengamatan <span class="text-rose-500">*</span></label>
-                        <input type="datetime-local" id="logTanggal" required class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="datetime-local" id="logTanggal" min="2020-01-01T00:00" required class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
                         <label for="logHst" class="block text-xs font-semibold text-gray-700 mb-1">Umur (Hari)</label>
-                        <input type="number" id="logHst" min="0" max="365" placeholder="Otomatis" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="number" id="logHst" min="0" max="120" placeholder="0–120" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                     <div>
                         <label for="logTinggi" class="block text-xs font-semibold text-gray-700 mb-1">Tinggi (cm) <span class="text-rose-500">*</span></label>
-                        <input type="number" step="0.01" min="0" id="logTinggi" required class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="number" step="0.01" min="0.1" max="100" id="logTinggi" placeholder="0.1–100" required class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                     <div>
                         <label for="logDaun" class="block text-xs font-semibold text-gray-700 mb-1">Jumlah Daun</label>
-                        <input type="number" min="0" id="logDaun" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="number" min="0" max="200" id="logDaun" placeholder="0–200" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                     <div>
                         <label for="logBiomassa" class="block text-xs font-semibold text-gray-700 mb-1">Berat (gram)</label>
-                        <input type="number" step="0.01" min="0" id="logBiomassa" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="number" step="0.01" min="0" max="5000" id="logBiomassa" placeholder="0–5000" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
                         <label for="logPh" class="block text-xs font-semibold text-gray-700 mb-1">pH Air</label>
-                        <input type="number" step="0.1" min="0" max="14" id="logPh" value="6.0" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="number" step="0.1" min="0" max="14" id="logPh" value="6.0" placeholder="0–14" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                     <div>
                         <label for="logEc" class="block text-xs font-semibold text-gray-700 mb-1">EC (mS/cm)</label>
-                        <input type="number" step="0.01" min="0" max="20" id="logEc" value="1.2" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="number" step="0.01" min="0" max="10" id="logEc" value="1.2" placeholder="0–10" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                     <div>
                         <label for="logSuhuAir" class="block text-xs font-semibold text-gray-700 mb-1">Suhu Air (°C)</label>
-                        <input type="number" step="0.1" id="logSuhuAir" value="22.0" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="number" step="0.1" min="0" max="50" id="logSuhuAir" value="22.0" placeholder="0–50" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                     <div>
                         <label for="logKelembapan" class="block text-xs font-semibold text-gray-700 mb-1">Kelembapan (%)</label>
-                        <input type="number" step="0.1" min="0" max="100" id="logKelembapan" value="70" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
+                        <input type="number" step="0.1" min="0" max="100" id="logKelembapan" value="70" placeholder="0–100" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                     </div>
                 </div>
 
@@ -561,13 +559,10 @@
     }
 
     function extractApiError(json, fallback) {
-        if (!json) return fallback;
-        if (typeof json.message === 'string' && json.message) return json.message;
-        if (Array.isArray(json.errors) && json.errors.length > 0) {
-            return json.errors.map(e => e.msg || e.message || JSON.stringify(e)).join(', ');
+        if (typeof window.hidaraParseApiError === 'function') {
+            return window.hidaraParseApiError(json, fallback);
         }
-        if (typeof json.detail === 'string') return json.detail;
-        return fallback;
+        return json?.message || fallback;
     }
 
     function esc(val) {
@@ -1013,9 +1008,30 @@
         renderTable();
     };
 
-    function showLogModalError(msg) {
+    function getLogFieldMap() {
+        return {
+            plant_id: document.getElementById('logPlantId'),
+            tanggal_pengamatan: document.getElementById('logTanggal'),
+            umur_tanaman: document.getElementById('logHst'),
+            tinggi_cm: document.getElementById('logTinggi'),
+            jumlah_daun: document.getElementById('logDaun'),
+            berat_gram: document.getElementById('logBiomassa'),
+            ph_air: document.getElementById('logPh'),
+            ec: document.getElementById('logEc'),
+            suhu_air: document.getElementById('logSuhuAir'),
+            kelembapan_persen: document.getElementById('logKelembapan'),
+            catatan: document.getElementById('logCatatan'),
+        };
+    }
+
+    function showLogModalError(err) {
         const box = document.getElementById('logModalError');
+        if (typeof window.hidaraRenderFormError === 'function') {
+            window.hidaraRenderFormError(box, err, getLogFieldMap());
+            return;
+        }
         if (!box) return;
+        const msg = typeof err === 'string' ? err : (err?.text || err?.message || '');
         if (!msg) { box.classList.add('hidden'); box.textContent = ''; return; }
         box.textContent = msg;
         box.classList.remove('hidden');
@@ -1025,8 +1041,12 @@
         document.getElementById('logFormMode').value = mode;
         showLogModalError('');
         const plantSel = document.getElementById('logPlantId');
+        const dtInput = document.getElementById('logTanggal');
         const btn = document.getElementById('btnSaveLog');
         btn.disabled = false;
+        if (dtInput) {
+            dtInput.max = toLocalInputValue(null);
+        }
 
         if (mode === 'tambah') {
             document.getElementById('logModalTitle').textContent = 'Catat Pertumbuhan Harian';
@@ -1089,18 +1109,80 @@
         const btn = document.getElementById('btnSaveLog');
 
         showLogModalError('');
-        if (!plantId) { showLogModalError('Pilih batch tanaman terlebih dahulu.'); return; }
+        if (!plantId) {
+            showLogModalError({ field: 'plant_id', label: 'Batch Tanaman', message: 'Pilih batch tanaman terlebih dahulu.' });
+            return;
+        }
+        if (!dtRaw) {
+            showLogModalError({ field: 'tanggal_pengamatan', label: 'Tanggal Pengamatan', message: 'Wajib diisi.' });
+            return;
+        }
+        const parsedDt = new Date(dtRaw);
+        if (Number.isNaN(parsedDt.getTime())) {
+            showLogModalError({ field: 'tanggal_pengamatan', label: 'Tanggal Pengamatan', message: 'Format tanggal dan waktu tidak valid.' });
+            return;
+        }
+        if (parsedDt.getTime() < new Date('2020-01-01T00:00:00').getTime()) {
+            showLogModalError({ field: 'tanggal_pengamatan', label: 'Tanggal Pengamatan', message: 'Tanggal pengamatan terlalu lampau.' });
+            return;
+        }
+        if (parsedDt.getTime() > Date.now() + 5 * 60000) {
+            showLogModalError({ field: 'tanggal_pengamatan', label: 'Tanggal Pengamatan', message: 'Tanggal pengamatan tidak boleh melebihi waktu saat ini.' });
+            return;
+        }
+
+        const parseOptionalNumber = (raw, field, label, { min = null, max = null, integer = false, unit = '' } = {}) => {
+            if (raw === '' || raw === null || raw === undefined) return { ok: true, value: null };
+            const num = integer ? Number(raw) : parseFloat(raw);
+            if (!Number.isFinite(num) || (integer && !Number.isInteger(num))) {
+                showLogModalError({ field, label, message: integer ? 'Harus berupa bilangan bulat.' : 'Harus berupa angka yang valid.' });
+                return { ok: false };
+            }
+            if ((min !== null && num < min) || (max !== null && num > max)) {
+                const suffix = unit ? ` ${unit}` : '';
+                if (min !== null && max !== null) {
+                    showLogModalError({ field, label, message: `Nilai tidak masuk akal (harus antara ${min} – ${max}${suffix}).` });
+                } else if (min !== null) {
+                    showLogModalError({ field, label, message: `Nilai minimal ${min}${suffix}.` });
+                } else {
+                    showLogModalError({ field, label, message: `Nilai maksimal ${max}${suffix}.` });
+                }
+                return { ok: false };
+            }
+            return { ok: true, value: num };
+        };
+
+        if (tinggiRaw === '') {
+            showLogModalError({ field: 'tinggi_cm', label: 'Tinggi (cm)', message: 'Wajib diisi.' });
+            return;
+        }
+        const hstCheck = parseOptionalNumber(hstRaw, 'umur_tanaman', 'Umur (Hari)', { min: 0, max: 120, integer: true, unit: 'hari' });
+        if (!hstCheck.ok) return;
+        const tinggiCheck = parseOptionalNumber(tinggiRaw, 'tinggi_cm', 'Tinggi (cm)', { min: 0.1, max: 100, unit: 'cm' });
+        if (!tinggiCheck.ok) return;
+        const daunCheck = parseOptionalNumber(daunRaw, 'jumlah_daun', 'Jumlah Daun', { min: 0, max: 200, integer: true, unit: 'helai' });
+        if (!daunCheck.ok) return;
+        const beratCheck = parseOptionalNumber(beratRaw, 'berat_gram', 'Berat (gram)', { min: 0, max: 5000, unit: 'gram' });
+        if (!beratCheck.ok) return;
+        const phCheck = parseOptionalNumber(phRaw, 'ph_air', 'pH Air', { min: 0, max: 14 });
+        if (!phCheck.ok) return;
+        const ecCheck = parseOptionalNumber(ecRaw, 'ec', 'EC (mS/cm)', { min: 0, max: 10, unit: 'mS/cm' });
+        if (!ecCheck.ok) return;
+        const suhuCheck = parseOptionalNumber(suhuAirRaw, 'suhu_air', 'Suhu Air (°C)', { min: 0, max: 50, unit: '°C' });
+        if (!suhuCheck.ok) return;
+        const lembapCheck = parseOptionalNumber(lembapRaw, 'kelembapan_persen', 'Kelembapan (%)', { min: 0, max: 100, unit: '%' });
+        if (!lembapCheck.ok) return;
 
         const payload = {
             tanggal_pengamatan: dtRaw.length === 16 ? `${dtRaw}:00` : dtRaw,
-            umur_tanaman: hstRaw !== '' ? parseInt(hstRaw, 10) : null,
-            tinggi_cm: tinggiRaw !== '' ? parseFloat(tinggiRaw) : null,
-            jumlah_daun: daunRaw !== '' ? parseInt(daunRaw, 10) : null,
-            berat_gram: beratRaw !== '' ? parseFloat(beratRaw) : null,
-            ph_air: phRaw !== '' ? parseFloat(phRaw) : null,
-            ec: ecRaw !== '' ? parseFloat(ecRaw) : null,
-            suhu_air: suhuAirRaw !== '' ? parseFloat(suhuAirRaw) : null,
-            kelembapan_persen: lembapRaw !== '' ? parseFloat(lembapRaw) : null,
+            umur_tanaman: hstCheck.value,
+            tinggi_cm: tinggiCheck.value,
+            jumlah_daun: daunCheck.value,
+            berat_gram: beratCheck.value,
+            ph_air: phCheck.value,
+            ec: ecCheck.value,
+            suhu_air: suhuCheck.value,
+            kelembapan_persen: lembapCheck.value,
             catatan: catatan || null,
         };
 
@@ -1158,7 +1240,7 @@
     window.deleteLog = function (plantId, logId) {
         const log = growthLogs.find(l => Number(l.id) === Number(logId));
         const subject = log
-            ? `${displayPlantText(log)} (${formatDateTimeId(log.tanggal_pengamatan)})`
+            ? displayPlantText(log)
             : 'catatan pertumbuhan ini';
 
         window.hidaraConfirmDelete({

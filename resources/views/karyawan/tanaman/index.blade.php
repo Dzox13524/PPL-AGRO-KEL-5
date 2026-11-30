@@ -160,11 +160,11 @@
                 <table class="min-w-full text-left text-xs sm:text-sm">
                     <thead>
                         <tr class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-                            <th scope="col" class="py-3.5 pr-4">NAMA &amp; LOKASI TANAMAN</th>
-                            <th scope="col" class="py-3.5 px-4">TANGGAL TANAM &amp; UMUR</th>
-                            <th scope="col" class="py-3.5 px-4">FASE / STATUS</th>
-                            <th scope="col" class="py-3.5 px-4">PERTUMBUHAN TERKINI</th>
-                            <th scope="col" class="py-3.5 pl-4 text-right">TINDAKAN</th>
+                            <th scope="col" class="py-4 pr-5 min-w-[185px] whitespace-nowrap">NAMA &amp; LOKASI TANAMAN</th>
+                            <th scope="col" class="py-4 px-5 min-w-[205px] whitespace-nowrap">TANGGAL TANAM &amp; UMUR</th>
+                            <th scope="col" class="py-4 px-5 min-w-[140px] whitespace-nowrap">FASE / STATUS</th>
+                            <th scope="col" class="py-4 px-5 min-w-[195px] whitespace-nowrap">PERTUMBUHAN TERKINI</th>
+                            <th scope="col" class="py-4 pl-5 min-w-[125px] text-right whitespace-nowrap">TINDAKAN</th>
                         </tr>
                     </thead>
                     <tbody id="batchTableBody" class="divide-y divide-gray-100 text-gray-700">
@@ -174,31 +174,30 @@
                                 $stLabel = ucwords(str_replace('_', ' ', (string) ($p['status'] ?? 'aktif')));
                             @endphp
                             <tr class="hover:bg-gray-50/70 transition group">
-                                <td class="py-4 pr-4">
-                                    <div class="font-bold text-gray-900">{{ $plantLabel($p) }}</div>
-                                    <div class="text-[11px] text-gray-400 mt-0.5">{{ $p['keterangan'] ?? '-' }}</div>
+                                <td class="py-4.5 pr-5 min-w-[185px]">
+                                    <div class="font-bold text-gray-900 whitespace-nowrap">{{ $plantLabel($p) }}</div>
+                                    <div class="text-[11px] text-gray-400 mt-1 truncate max-w-[210px]" title="{{ $p['keterangan'] ?? '-' }}">{{ $p['keterangan'] ?? '-' }}</div>
                                 </td>
-                                <td class="py-4 px-4">
-                                    <div class="font-medium text-gray-900">{{ $p['tanggal_tanam'] ?? '-' }}</div>
-                                    <div class="text-[11px] font-semibold text-emerald-600 mt-0.5">Umur {{ $p['umur_hari'] ?? 0 }} hari (Panen: {{ $p['tanggal_panen'] ?? '-' }})</div>
+                                <td class="py-4.5 px-5 min-w-[205px]">
+                                    <div class="font-medium text-gray-900 whitespace-nowrap">{{ $p['tanggal_tanam'] ?? '-' }}</div>
+                                    <div class="text-[11px] font-semibold text-emerald-600 mt-1 whitespace-nowrap">Umur {{ $p['umur_hari'] ?? 0 }} hari (Panen: {{ $p['tanggal_panen'] ?? '-' }})</div>
                                 </td>
-                                <td class="py-4 px-4">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-                                        <span>{{ $stLabel }}</span>
+                                <td class="py-4.5 px-5 min-w-[140px] whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap">
+                                        {{ $stLabel }}
                                     </span>
                                 </td>
-                                <td class="py-4 px-4">
+                                <td class="py-4.5 px-5 min-w-[195px]">
                                     @if($latest)
-                                        <div class="font-bold text-emerald-700">{{ number_format((float) ($latest['tinggi_cm'] ?? 0), 2) }} cm • {{ number_format((float) ($latest['berat_gram'] ?? 0), 2) }} g</div>
-                                        <div class="text-[11px] text-gray-400 mt-0.5">{{ $latest['jumlah_daun'] ?? '-' }} daun • pH {{ $latest['ph_air'] ?? '-' }}</div>
+                                        <div class="font-bold text-emerald-700 whitespace-nowrap">{{ number_format((float) ($latest['tinggi_cm'] ?? 0), 2) }} cm • {{ number_format((float) ($latest['berat_gram'] ?? 0), 2) }} g</div>
+                                        <div class="text-[11px] text-gray-400 mt-1 whitespace-nowrap">{{ $latest['jumlah_daun'] ?? '-' }} daun • pH {{ $latest['ph_air'] ?? '-' }}</div>
                                     @else
-                                        <div class="font-medium text-gray-400">Belum ada catatan</div>
-                                        <div class="text-[11px] text-gray-400 mt-0.5">0 catatan pertumbuhan</div>
+                                        <div class="font-medium text-gray-400 whitespace-nowrap">Belum ada catatan</div>
+                                        <div class="text-[11px] text-gray-400 mt-1 whitespace-nowrap">0 catatan pertumbuhan</div>
                                     @endif
                                 </td>
-                                <td class="py-4 pl-4 text-right">
-                                    <div class="inline-flex items-center gap-1.5 justify-end">
+                                <td class="py-4.5 pl-5 min-w-[125px] text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-2 justify-end">
                                         <button type="button" data-id="{{ $p['id'] }}" onclick="showDetail(this.dataset.id)" class="p-1.5 text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition cursor-pointer" title="Lihat Detail">Detail</button>
                                         <button type="button" data-id="{{ $p['id'] }}" onclick="editBatch(this.dataset.id)" class="p-1.5 text-gray-400 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Edit Data">Edit</button>
                                         <button type="button" data-id="{{ $p['id'] }}" onclick="deleteBatch(this.dataset.id)" class="p-1.5 text-gray-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer" title="Hapus">Hapus</button>
@@ -238,10 +237,8 @@
         <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 text-left">
             <div class="flex items-center justify-between pb-4 border-b border-gray-100">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-[#0e5f38] flex items-center justify-center">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-                        </svg>
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+                        <img src="/icons/icon_potted_plant.png" alt="Tambah Batch Tanaman" class="w-5 h-5 object-contain">
                     </div>
                     <h3 class="text-base font-bold text-gray-900" id="modal-title">Tambah Batch Tanaman Baru</h3>
                 </div>
@@ -252,7 +249,7 @@
                 </button>
             </div>
 
-            <form id="addBatchForm" onsubmit="handleSaveBatch(event)" class="mt-4 space-y-4">
+            <form id="addBatchForm" onsubmit="handleSaveBatch(event)" novalidate class="mt-4 space-y-4">
                 <input type="hidden" id="batchFormMode" value="tambah">
                 <input type="hidden" id="editBatchId" value="">
 
@@ -413,13 +410,10 @@
     }
 
     function extractApiError(json, fallback) {
-        if (!json) return fallback;
-        if (typeof json.message === 'string' && json.message) return json.message;
-        if (Array.isArray(json.errors) && json.errors.length > 0) {
-            return json.errors.map(e => e.msg || e.message || JSON.stringify(e)).join(', ');
+        if (typeof window.hidaraParseApiError === 'function') {
+            return window.hidaraParseApiError(json, fallback, { nama: 'Nama Tanaman' });
         }
-        if (typeof json.detail === 'string') return json.detail;
-        return fallback;
+        return json?.message || fallback;
     }
 
     function esc(val) {
@@ -601,10 +595,10 @@
                 const st = statusMeta(p.status);
                 const latest = p.latest_growth_record || null;
                 const growthHtml = latest
-                    ? `<div class="font-bold text-emerald-700">${formatNum(latest.tinggi_cm, 2)} cm • ${formatNum(latest.berat_gram, 2)} g</div>
-                       <div class="text-[11px] text-gray-400 mt-0.5">${esc(latest.jumlah_daun ?? '-')} daun • pH ${esc(latest.ph_air ?? '-')}</div>`
-                    : `<div class="font-medium text-gray-400">Belum ada catatan</div>
-                       <div class="text-[11px] text-gray-400 mt-0.5">${esc(p.growth_record_count || 0)} catatan pertumbuhan</div>`;
+                    ? `<div class="font-bold text-emerald-700 whitespace-nowrap">${formatNum(latest.tinggi_cm, 2)} cm • ${formatNum(latest.berat_gram, 2)} g</div>
+                       <div class="text-[11px] text-gray-400 mt-1 whitespace-nowrap">${esc(latest.jumlah_daun ?? '-')} daun • pH ${esc(latest.ph_air ?? '-')}</div>`
+                    : `<div class="font-medium text-gray-400 whitespace-nowrap">Belum ada catatan</div>
+                       <div class="text-[11px] text-gray-400 mt-1 whitespace-nowrap">${esc(p.growth_record_count || 0)} catatan pertumbuhan</div>`;
 
                 const rowLabel = (() => {
                     const nama = String(p.nama || '').trim();
@@ -615,23 +609,22 @@
 
                 return `
                     <tr class="hover:bg-gray-50/70 transition group">
-                        <td class="py-4 pr-4">
-                            <div class="font-bold text-gray-900">${esc(rowLabel)}</div>
-                            <div class="text-[11px] text-gray-400 mt-0.5">${esc(p.keterangan || '-')}</div>
+                        <td class="py-4.5 pr-5 min-w-[185px]">
+                            <div class="font-bold text-gray-900 whitespace-nowrap">${esc(rowLabel)}</div>
+                            <div class="text-[11px] text-gray-400 mt-1 truncate max-w-[210px]" title="${esc(p.keterangan || '-')}">${esc(p.keterangan || '-')}</div>
                         </td>
-                        <td class="py-4 px-4">
-                            <div class="font-medium text-gray-900">${esc(p.tanggal_tanam || '-')}</div>
-                            <div class="text-[11px] font-semibold text-emerald-600 mt-0.5">Umur ${esc(p.umur_hari ?? 0)} hari (Panen: ${esc(p.tanggal_panen || '-')})</div>
+                        <td class="py-4.5 px-5 min-w-[205px]">
+                            <div class="font-medium text-gray-900 whitespace-nowrap">${esc(p.tanggal_tanam || '-')}</div>
+                            <div class="text-[11px] font-semibold text-emerald-600 mt-1 whitespace-nowrap">Umur ${esc(p.umur_hari ?? 0)} hari (Panen: ${esc(p.tanggal_panen || '-')})</div>
                         </td>
-                        <td class="py-4 px-4">
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${st.cls}">
-                                <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-                                <span>${esc(st.label)}</span>
+                        <td class="py-4.5 px-5 min-w-[140px] whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${st.cls}">
+                                ${esc(st.label)}
                             </span>
                         </td>
-                        <td class="py-4 px-4">${growthHtml}</td>
-                        <td class="py-4 pl-4 text-right">
-                            <div class="inline-flex items-center gap-1.5 justify-end">
+                        <td class="py-4.5 px-5 min-w-[195px]">${growthHtml}</td>
+                        <td class="py-4.5 pl-5 min-w-[125px] text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-2 justify-end">
                                 <button type="button" onclick="showDetail(${p.id})" class="p-1.5 text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition cursor-pointer" title="Lihat Detail">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                 </button>
@@ -705,9 +698,25 @@
         renderTable();
     };
 
-    function showModalError(msg) {
+    function getBatchFieldMap() {
+        return {
+            nama: document.getElementById('modalNama'),
+            varietas: document.getElementById('modalVarietas'),
+            status: document.getElementById('modalStatus'),
+            tanggal_tanam: document.getElementById('modalTanggal'),
+            tanggal_panen: document.getElementById('modalTanggalPanen'),
+            keterangan: document.getElementById('modalKeterangan'),
+        };
+    }
+
+    function showModalError(err) {
         const box = document.getElementById('modalErrorBox');
+        if (typeof window.hidaraRenderFormError === 'function') {
+            window.hidaraRenderFormError(box, err, getBatchFieldMap());
+            return;
+        }
         if (!box) return;
+        const msg = typeof err === 'string' ? err : (err?.text || err?.message || '');
         if (!msg) {
             box.classList.add('hidden');
             box.textContent = '';
@@ -766,7 +775,19 @@
 
         showModalError('');
         if (!nama || nama.length < 2) {
-            showModalError('Nama tanaman minimal 2 karakter.');
+            showModalError({ field: 'nama', label: 'Nama Tanaman', message: 'Minimal 2 karakter.' });
+            return;
+        }
+        if (!statusVal) {
+            showModalError({ field: 'status', label: 'Fase / Status', message: 'Wajib dipilih.' });
+            return;
+        }
+        if (!tanggal) {
+            showModalError({ field: 'tanggal_tanam', label: 'Tanggal Tanam', message: 'Wajib diisi.' });
+            return;
+        }
+        if (tanggalPanen && tanggalPanen < tanggal) {
+            showModalError({ field: 'tanggal_panen', label: 'Estimasi Panen', message: 'Tidak boleh lebih awal dari Tanggal Tanam.' });
             return;
         }
 

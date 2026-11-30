@@ -709,3 +709,240 @@ if (document.readyState === 'loading') {
 } else {
     initScrollAnimations();
 }
+
+/* --------------------------------------------------------------------------
+ * Shared Form Validation & API Error Formatting Helpers
+ * -------------------------------------------------------------------------- */
+const DEFAULT_FIELD_LABELS = {
+    nama: 'Nama',
+    nama_barang: 'Nama Barang',
+    jenis: 'Kategori',
+    satuan: 'Satuan',
+    jumlah_stok: 'Jumlah Stok',
+    stok_minimum: 'Batas Stok Minimum',
+    varietas: 'Varietas',
+    kode_tanaman: 'Kode Tanaman',
+    tanggal_tanam: 'Tanggal Tanam',
+    tanggal_panen: 'Estimasi Panen',
+    status: 'Status Fase',
+    keterangan: 'Keterangan',
+    plant_id: 'Batch Tanaman',
+    tanggal_pengamatan: 'Tanggal Pengamatan',
+    umur_tanaman: 'Umur Tanaman (Hari)',
+    tinggi_cm: 'Tinggi (cm)',
+    jumlah_daun: 'Jumlah Daun',
+    berat_gram: 'Berat (gram)',
+    ph_air: 'pH Air',
+    ec: 'EC (mS/cm)',
+    suhu_air: 'Suhu Air',
+    kelembapan_persen: 'Kelembapan (%)',
+    catatan: 'Catatan Kondisi',
+    username: 'Username',
+    password: 'Kata Sandi',
+    image: 'Foto Daun',
+    file: 'Foto Daun',
+};
+
+function escapeErrorHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function normalizeErrorFieldKey(rawField, loc) {
+    if (typeof rawField === 'string' && rawField.trim() !== '') {
+        return rawField.trim().split('.').pop();
+    }
+    if (Array.isArray(loc) && loc.length > 0) {
+        const filtered = loc.filter((part) => !['body', 'query', 'path', 'form'].includes(String(part)));
+        const candidate = filtered.length > 0 ? filtered[filtered.length - 1] : loc[loc.length - 1];
+        return candidate !== undefined && candidate !== null ? String(candidate) : '';
+    }
+    if (typeof loc === 'string' && loc.trim() !== '') {
+        return loc.trim().split('.').pop();
+    }
+    return '';
+}
+
+function formatErrorFieldLabel(fieldKey, fieldLabels) {
+    if (!fieldKey) return '';
+    if (fieldLabels && Object.prototype.hasOwnProperty.call(fieldLabels, fieldKey)) {
+        return fieldLabels[fieldKey];
+    }
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_FIELD_LABELS, fieldKey)) {
+        return DEFAULT_FIELD_LABELS[fieldKey];
+    }
+    return fieldKey
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function cleanApiValidationMessage(rawMsg) {
+    let msg = String(rawMsg ?? '').trim();
+    if (!msg) return 'Input tidak valid.';
+    msg = msg.replace(/^Value error,\s*/i, '').replace(/^Assertion failed,\s*/i, '').trim();
+
+    const translations = [
+        [/^Field required$/i, 'Wajib diisi.'],
+        [/^Input should be a valid date(?: or datetime)?$/i, 'Format tanggal tidak valid.'],
+        [/^Input should be a valid number.*$/i, 'Harus berupa angka yang valid.'],
+        [/^Input should be a valid integer.*$/i, 'Harus berupa bilangan bulat yang valid.'],
+        [/^Input should be greater than or equal to (.+)$/i, 'Nilai minimal $1.'],
+        [/^Input should be less than or equal to (.+)$/i, 'Nilai maksimal $1.'],
+        [/^String should have at least (\d+) characters?$/i, 'Minimal $1 karakter.'],
+        [/^String should have at most (\d+) characters?$/i, 'Maksimal $1 karakter.'],
+    ];
+    for (const [pattern, replacement] of translations) {
+        if (pattern.test(msg)) {
+            msg = msg.replace(pattern, replacement);
+            break;
+        }
+    }
+    return msg;
+}
+
+window.hidaraParseApiError = function (json, fallback = 'Terjadi kesalahan saat memproses data.', fieldLabels = {}) {
+    if (!json || typeof json !== 'object') {
+        return { items: [], text: fallback, firstField: null };
+    }
+
+    const items = [];
+    const pushItem = (rawField, loc, rawMsg) => {
+        const field = normalizeErrorFieldKey(rawField, loc);
+        const label = formatErrorFieldLabel(field, fieldLabels);
+        const msg = cleanApiValidationMessage(rawMsg);
+        items.push({ field, label, msg });
+    };
+
+    if (Array.isArray(json.errors) && json.errors.length > 0) {
+        json.errors.forEach((entry) => {
+            if (typeof entry === 'string') {
+                pushItem('', null, entry);
+            } else if (entry && typeof entry === 'object') {
+                pushItem(entry.field || entry.path, entry.loc, entry.message || entry.msg || entry.detail || JSON.stringify(entry));
+            }
+        });
+    } else if (json.errors && typeof json.errors === 'object' && !Array.isArray(json.errors)) {
+        Object.entries(json.errors).forEach(([fieldKey, val]) => {
+            if (Array.isArray(val)) {
+                val.forEach((m) => pushItem(fieldKey, null, m));
+            } else if (val !== null && val !== undefined) {
+                pushItem(fieldKey, null, String(val));
+            }
+        });
+    } else if (Array.isArray(json.detail) && json.detail.length > 0) {
+        json.detail.forEach((entry) => {
+            if (typeof entry === 'string') {
+                pushItem('', null, entry);
+            } else if (entry && typeof entry === 'object') {
+                pushItem(entry.field, entry.loc, entry.msg || entry.message || JSON.stringify(entry));
+            }
+        });
+    }
+
+    if (items.length > 0) {
+        const lines = items.map((item) => {
+            if (!item.label) return item.msg;
+            const lowerMsg = item.msg.toLowerCase();
+            const lowerLabel = item.label.toLowerCase();
+            return lowerMsg.startsWith(lowerLabel) ? item.msg : `${item.label}: ${item.msg}`;
+        });
+        const firstField = items.find((item) => item.field)?.field || null;
+        return { items, text: lines.join(' | '), firstField };
+    }
+
+    if (typeof json.detail === 'string' && json.detail.trim() !== '') {
+        return { items: [], text: cleanApiValidationMessage(json.detail), firstField: null };
+    }
+    if (typeof json.message === 'string' && json.message.trim() !== '') {
+        return { items: [], text: json.message.trim(), firstField: null };
+    }
+
+    return { items: [], text: fallback, firstField: null };
+};
+
+const ERROR_RING_CLASSES = ['border-rose-400', 'ring-2', 'ring-rose-500/20'];
+
+function clearFieldHighlight(el) {
+    if (!el || !el.classList) return;
+    el.classList.remove(...ERROR_RING_CLASSES);
+}
+
+window.hidaraRenderFormError = function (boxEl, errorInput, fieldElementMap = {}) {
+    Object.values(fieldElementMap).forEach((el) => clearFieldHighlight(el));
+
+    if (!boxEl) return;
+    if (!errorInput) {
+        boxEl.classList.add('hidden');
+        boxEl.innerHTML = '';
+        return;
+    }
+
+    let parsed;
+    if (typeof errorInput === 'string') {
+        parsed = { items: [], text: errorInput, firstField: null };
+    } else if (Array.isArray(errorInput.items)) {
+        parsed = errorInput;
+    } else {
+        const field = errorInput.field || null;
+        const label = errorInput.label || '';
+        const msg = errorInput.message || errorInput.msg || errorInput.text || 'Periksa kembali input Anda.';
+        parsed = {
+            items: [{ field, label, msg }],
+            text: label ? `${label}: ${msg}` : msg,
+            firstField: field,
+        };
+    }
+
+    if (parsed.items.length > 1) {
+        const listHtml = parsed.items
+            .map((item) => {
+                const prefix = item.label && !item.msg.toLowerCase().startsWith(item.label.toLowerCase())
+                    ? `<strong class="font-semibold">${escapeErrorHtml(item.label)}:</strong> `
+                    : '';
+                return `<li>${prefix}${escapeErrorHtml(item.msg)}</li>`;
+            })
+            .join('');
+        boxEl.innerHTML = `<p class="font-semibold mb-1">Periksa kembali bagian yang salah:</p><ul class="list-disc pl-4 space-y-0.5">${listHtml}</ul>`;
+    } else if (parsed.items.length === 1) {
+        const item = parsed.items[0];
+        if (item.label && !item.msg.toLowerCase().startsWith(item.label.toLowerCase())) {
+            boxEl.innerHTML = `<strong class="font-semibold">${escapeErrorHtml(item.label)}:</strong> ${escapeErrorHtml(item.msg)}`;
+        } else {
+            boxEl.textContent = item.msg;
+        }
+    } else {
+        boxEl.textContent = parsed.text;
+    }
+
+    boxEl.classList.remove('hidden');
+
+    let focusedEl = null;
+    parsed.items.forEach((item) => {
+        if (!item.field) return;
+        const targetEl = fieldElementMap[item.field];
+        if (targetEl && targetEl.classList) {
+            targetEl.classList.add(...ERROR_RING_CLASSES);
+            if (!targetEl.dataset.hidaraClearBound) {
+                const clearSelf = () => clearFieldHighlight(targetEl);
+                targetEl.addEventListener('input', clearSelf);
+                targetEl.addEventListener('change', clearSelf);
+                targetEl.dataset.hidaraClearBound = '1';
+            }
+            if (!focusedEl) {
+                focusedEl = targetEl;
+            }
+        }
+    });
+
+    if (focusedEl && typeof focusedEl.focus === 'function') {
+        try {
+            focusedEl.focus({ preventScroll: false });
+        } catch (_) {}
+    } else if (typeof boxEl.scrollIntoView === 'function') {
+        boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+};

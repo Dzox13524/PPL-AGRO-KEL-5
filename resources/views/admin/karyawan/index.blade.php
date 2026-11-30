@@ -333,13 +333,10 @@
     }
 
     function extractApiError(json, fallback) {
-        if (!json) return fallback;
-        if (typeof json.message === 'string' && json.message) return json.message;
-        if (Array.isArray(json.errors) && json.errors.length > 0) {
-            return json.errors.map(e => e.msg || e.message || JSON.stringify(e)).join(', ');
+        if (typeof window.hidaraParseApiError === 'function') {
+            return window.hidaraParseApiError(json, fallback, { nama: 'Nama Lengkap' });
         }
-        if (typeof json.detail === 'string') return json.detail;
-        return fallback;
+        return json?.message || fallback;
     }
 
     function initKaryawanPage() {
@@ -392,14 +389,27 @@
         const btnTogglePassword = document.getElementById('btnTogglePassword');
         const eyeIcon = document.getElementById('eyeIcon');
 
-        function showDrawerError(message) {
+        function getAccountFieldMap() {
+            return {
+                nama: inputNama,
+                username: inputUsername,
+                password: inputPassword,
+            };
+        }
+
+        function showDrawerError(err) {
+            if (typeof window.hidaraRenderFormError === 'function') {
+                window.hidaraRenderFormError(drawerErrorBox, err, getAccountFieldMap());
+                return;
+            }
             if (!drawerErrorBox) return;
-            if (!message) {
+            const msg = typeof err === 'string' ? err : (err?.text || err?.message || '');
+            if (!msg) {
                 drawerErrorBox.classList.add('hidden');
                 drawerErrorBox.textContent = '';
                 return;
             }
-            drawerErrorBox.textContent = message;
+            drawerErrorBox.textContent = msg;
             drawerErrorBox.classList.remove('hidden');
         }
 
@@ -625,23 +635,23 @@
             showDrawerError('');
 
             if (!nama || nama.length < 2) {
-                showDrawerError('Nama lengkap minimal 2 karakter.');
-                inputNama.focus();
+                showDrawerError({ field: 'nama', label: 'Nama Lengkap', message: 'Minimal 2 karakter.' });
                 return;
             }
             if (!username || username.length < 3) {
-                showDrawerError('Username minimal 3 karakter.');
-                inputUsername.focus();
+                showDrawerError({ field: 'username', label: 'Username', message: 'Minimal 3 karakter.' });
+                return;
+            }
+            if (!/^[a-zA-Z0-9._@-]+$/.test(username)) {
+                showDrawerError({ field: 'username', label: 'Username', message: 'Hanya boleh huruf, angka, titik, garis bawah (_), tanda hubung (-), atau @.' });
                 return;
             }
             if (mode === 'tambah' && (!password || password.length < 6)) {
-                showDrawerError('Kata sandi awal minimal 6 karakter.');
-                inputPassword.focus();
+                showDrawerError({ field: 'password', label: 'Kata Sandi Awal', message: 'Minimal 6 karakter.' });
                 return;
             }
             if (mode === 'edit' && password && password.length < 6) {
-                showDrawerError('Kata sandi baru minimal 6 karakter.');
-                inputPassword.focus();
+                showDrawerError({ field: 'password', label: 'Kata Sandi Baru', message: 'Minimal 6 karakter.' });
                 return;
             }
 

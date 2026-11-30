@@ -1,6 +1,6 @@
 @extends('layouts.karyawan', ['active' => 'diagnosis'])
 
-@section('title', 'Diagnosis Penyakit & Kondisi Nutrisi Selada')
+@section('title', 'Diagnosis Penyakit')
 
 @section('content')
 <div class="space-y-6 max-w-7xl mx-auto pb-12">
@@ -8,7 +8,6 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
             <h1 class="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">Diagnosis Penyakit &amp; Kondisi Nutrisi Selada</h1>
-            <p class="text-xs text-gray-500 mt-1">Deteksi penyakit daun &amp; status nutrisi sekaligus cek ketersediaan barang penanganan di gudang.</p>
         </div>
         <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
             <button type="button"
@@ -34,7 +33,7 @@
         {{-- Left Column: Upload Foto Daun (5 cols) --}}
         <div class="lg:col-span-5 bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 shadow-xs" data-scroll-reveal="left">
             <h2 class="text-base font-bold text-gray-900 tracking-tight">Unggah Foto Daun</h2>
-            <form id="svmForm" onsubmit="handleRunSvm(event)" class="mt-4 space-y-4">
+            <form id="svmForm" onsubmit="handleRunSvm(event)" novalidate class="mt-4 space-y-4">
                 <div id="svmFormError" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></div>
 
                 {{-- Upload / Camera Area --}}
@@ -268,9 +267,9 @@
                            class="w-full pl-10 pr-4 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition">
                 </div>
 
-                <div class="grid grid-cols-1 sm:flex sm:items-center gap-2 shrink-0 flex-wrap">
+                <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 flex-wrap">
                     <select id="svmBedengFilter"
-                            class="w-full sm:w-auto min-w-0 px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
+                            class="w-full sm:w-auto sm:max-w-[170px] min-w-0 px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
                         <option value="">Semua Tanaman</option>
                         @foreach(($activePlants ?? $plants) as $p)
                             @php
@@ -283,7 +282,7 @@
                     </select>
 
                     <select id="svmStatusFilter"
-                            class="w-full sm:w-auto min-w-0 px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
+                            class="w-full sm:w-auto sm:max-w-[180px] min-w-0 px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
                         <option value="">Semua Penyakit</option>
                         <option value="Healthy">Sehat</option>
                         <option value="Bacterial">Hawar Bakteri</option>
@@ -298,7 +297,7 @@
                     </select>
 
                     <select id="svmNutritionFilter"
-                            class="w-full sm:w-auto min-w-0 px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
+                            class="w-full sm:w-auto sm:max-w-[180px] min-w-0 px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
                         <option value="">Semua Nutrisi</option>
                         <option value="Healthy">Optimal / Normal</option>
                         <option value="Defisiensi Nitrogen">Defisiensi Nitrogen (N)</option>
@@ -620,13 +619,13 @@
     }
 
     function extractApiError(json, fallback) {
-        if (!json) return fallback;
-        if (typeof json.message === 'string' && json.message) return json.message;
-        if (Array.isArray(json.errors) && json.errors.length > 0) {
-            return json.errors.map(e => e.msg || e.message || JSON.stringify(e)).join(', ');
+        if (typeof window.hidaraParseApiError === 'function') {
+            return window.hidaraParseApiError(json, fallback, {
+                plant_id: 'Tanaman',
+                keterangan: 'Catatan Gejala',
+            });
         }
-        if (typeof json.detail === 'string') return json.detail;
-        return fallback;
+        return json?.message || fallback;
     }
 
     function esc(val) {
@@ -1431,9 +1430,8 @@
                             </span>
                         </td>
                         <td class="py-4 px-3 whitespace-nowrap">
-                            <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold border ${nutMeta.badgeCls}">
-                                <span class="w-1.5 h-1.5 rounded-full ${nutMeta.dotCls}"></span>
-                                <span>${esc(nutMeta.shortLabel)}</span>
+                            <span class="inline-flex items-center whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold border ${nutMeta.badgeCls}">
+                                ${esc(nutMeta.shortLabel)}
                             </span>
                         </td>
                         <td class="py-4 px-3 w-40 max-w-[165px]">
@@ -1490,9 +1488,23 @@
         } catch (_) {}
     }
 
-    function showFormError(msg) {
+    function getDiagnosisFieldMap() {
+        return {
+            plant_id: document.getElementById('svmBedeng'),
+            file: document.getElementById('svmDropzone'),
+            image: document.getElementById('svmDropzone'),
+            keterangan: document.getElementById('svmCatatan'),
+        };
+    }
+
+    function showFormError(err) {
         const errBox = document.getElementById('svmFormError');
+        if (typeof window.hidaraRenderFormError === 'function') {
+            window.hidaraRenderFormError(errBox, err, getDiagnosisFieldMap());
+            return;
+        }
         if (!errBox) return;
+        const msg = typeof err === 'string' ? err : (err?.text || err?.message || '');
         if (!msg) {
             errBox.classList.add('hidden');
             errBox.textContent = '';
@@ -1502,22 +1514,112 @@
         errBox.classList.remove('hidden');
     }
 
-    function applySelectedPhotoFile(file) {
+    function rgbToHsv(r, g, b) {
+        const rn = r / 255;
+        const gn = g / 255;
+        const bn = b / 255;
+        const max = Math.max(rn, gn, bn);
+        const min = Math.min(rn, gn, bn);
+        const d = max - min;
+        let h = 0;
+        if (d !== 0) {
+            if (max === rn) {
+                h = ((gn - bn) / d) % 6;
+            } else if (max === gn) {
+                h = (bn - rn) / d + 2;
+            } else {
+                h = (rn - gn) / d + 4;
+            }
+            h *= 60;
+            if (h < 0) h += 360;
+        }
+        const s = max === 0 ? 0 : d / max;
+        return { h, s, v: max };
+    }
+
+    function validateLeafImageFile(file) {
+        return new Promise((resolve) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    if (img.naturalWidth < 64 || img.naturalHeight < 64) {
+                        resolve({ ok: false, reason: 'Resolusi foto terlalu kecil. Gunakan foto daun selada yang jelas.' });
+                        return;
+                    }
+                    const sampleSize = 96;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = sampleSize;
+                    canvas.height = sampleSize;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        resolve({ ok: true });
+                        return;
+                    }
+                    ctx.drawImage(img, 0, 0, sampleSize, sampleSize);
+                    const { data } = ctx.getImageData(0, 0, sampleSize, sampleSize);
+                    const totalPixels = sampleSize * sampleSize;
+                    let foliagePixels = 0;
+                    let sumV = 0;
+
+                    for (let i = 0; i < data.length; i += 4) {
+                        const r = data[i];
+                        const g = data[i + 1];
+                        const b = data[i + 2];
+                        const { h, s, v } = rgbToHsv(r, g, b);
+                        sumV += v;
+                        const isGreenLeaf = h >= 65 && h <= 168 && s >= 0.14 && v >= 0.12;
+                        const isChloroticLeaf = h >= 28 && h < 65 && s >= 0.18 && v >= 0.18;
+                        if (isGreenLeaf || isChloroticLeaf) {
+                            foliagePixels++;
+                        }
+                    }
+
+                    const avgV = sumV / totalPixels;
+                    const foliageRatio = foliagePixels / totalPixels;
+
+                    if (avgV < 0.08) {
+                        resolve({ ok: false, reason: 'Foto terlalu gelap sehingga daun selada tidak terlihat. Ambil foto di tempat yang lebih terang' });
+                        return;
+                    }
+                    if (avgV > 0.94 && foliageRatio < 0.10) {
+                        resolve({ ok: false, reason: 'Foto terlalu terang/polos dan bukan merupakan foto daun selada' });
+                        return;
+                    }
+                    if (foliageRatio < 0.08) {
+                        resolve({ ok: false, reason: 'Foto tidak terdeteksi sebagai daun selada. Pastikan foto menampilkan daun selada secara jelas sebelum melakukan diagnosis' });
+                        return;
+                    }
+
+                    resolve({ ok: true });
+                } catch (_) {
+                    resolve({ ok: true });
+                } finally {
+                    URL.revokeObjectURL(url);
+                }
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                resolve({ ok: false, reason: 'File gambar rusak atau tidak dapat dibaca.' });
+            };
+            img.src = url;
+        });
+    }
+
+    async function applySelectedPhotoFile(file) {
         if (!file) return;
         showFormError('');
         const isImage = (file.type && file.type.startsWith('image/')) || /\.(jpg|jpeg|png)$/i.test(file.name || '');
         if (!isImage) {
-            showFormError('Format file harus berupa gambar JPG atau PNG.');
+            selectedPhotoFile = null;
+            showFormError({ field: 'file', label: 'Foto Daun', message: 'Format file harus berupa gambar JPG atau PNG.' });
             return;
         }
         if (file.size > 5 * 1024 * 1024) {
-            showFormError('Ukuran foto maksimal 5 MB.');
+            selectedPhotoFile = null;
+            showFormError({ field: 'file', label: 'Foto Daun', message: 'Ukuran foto maksimal 5 MB.' });
             return;
         }
-
-        selectedPhotoFile = file;
-        document.getElementById('svmUploadTitle').textContent = file.name || 'foto-daun.jpg';
-        document.getElementById('svmFileNameLabel').textContent = `${(file.size / 1024).toFixed(0)} KB • Siap diperiksa`;
 
         const reader = new FileReader();
         reader.onload = ev => {
@@ -1528,6 +1630,19 @@
             }
         };
         reader.readAsDataURL(file);
+
+        const check = await validateLeafImageFile(file);
+        if (!check.ok) {
+            selectedPhotoFile = null;
+            document.getElementById('svmUploadTitle').textContent = 'Foto bukan daun selada';
+            document.getElementById('svmFileNameLabel').textContent = 'Pilih atau ambil ulang foto daun selada';
+            showFormError({ field: 'file', label: 'Foto Daun', message: check.reason });
+            return;
+        }
+
+        selectedPhotoFile = file;
+        document.getElementById('svmUploadTitle').textContent = file.name || 'foto-daun.jpg';
+        document.getElementById('svmFileNameLabel').textContent = `${(file.size / 1024).toFixed(0)} KB • Siap diperiksa`;
     }
 
     function stopCameraStream() {
@@ -1615,11 +1730,11 @@
         if (!ctx) return;
 
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob(blob => {
+        canvas.toBlob(async blob => {
             if (!blob) return;
             const file = new File([blob], `foto-daun-${Date.now()}.jpg`, { type: 'image/jpeg' });
-            applySelectedPhotoFile(file);
             window.closeCameraModal();
+            await applySelectedPhotoFile(file);
         }, 'image/jpeg', 0.92);
     };
 
@@ -1703,12 +1818,19 @@
 
         const plantId = document.getElementById('svmBedeng').value;
         if (!plantId) {
-            showFormError('Pilih tanaman terlebih dahulu.');
+            showFormError({ field: 'plant_id', label: 'Tanaman', message: 'Pilih tanaman terlebih dahulu.' });
             return;
         }
 
         if (!selectedPhotoFile) {
-            showFormError('Ambil foto lewat kamera atau pilih foto daun dari penyimpanan terlebih dahulu.');
+            showFormError({ field: 'file', label: 'Foto Daun', message: 'Ambil foto lewat kamera atau pilih foto daun selada terlebih dahulu.' });
+            return;
+        }
+
+        const leafCheck = await validateLeafImageFile(selectedPhotoFile);
+        if (!leafCheck.ok) {
+            selectedPhotoFile = null;
+            showFormError({ field: 'file', label: 'Foto Daun', message: leafCheck.reason });
             return;
         }
 
@@ -1737,6 +1859,21 @@
 
             if (res.ok && res.json?.data) {
                 const detail = res.json.data;
+                const diagClass = String(detail.kelas_diagnosis || '');
+                const rejectedByModel = detail.is_lettuce === false
+                    || detail.is_leaf === false
+                    || detail.is_valid_plant === false
+                    || /^(non_?lettuce|not_?lettuce|bukan_?selada|non_?leaf|invalid_?image|unknown)$/i.test(diagClass.trim());
+
+                if (rejectedByModel) {
+                    showFormError({
+                        field: 'file',
+                        label: 'Foto Daun',
+                        message: 'Foto yang dikirim tidak dikenali sebagai daun selada sehingga proses diagnosis dibatalkan.',
+                    });
+                    return;
+                }
+
                 diagnosesData = [detail, ...diagnosesData.filter(d => Number(d.id) !== Number(detail.id))];
                 mobileResultDismissed = false;
                 renderResultPanel(detail, true);
@@ -2114,7 +2251,7 @@
 
     window.deleteSvmRow = function (id) {
         const item = diagnosesData.find(d => Number(d.id) === Number(id));
-        const subject = item ? `${formatPlantName(item)} (${fmtDate(item.tanggal_diagnosis)})` : null;
+        const subject = item ? formatPlantName(item) : null;
 
         window.hidaraConfirmDelete({
             title: 'Hapus Riwayat Diagnosis?',

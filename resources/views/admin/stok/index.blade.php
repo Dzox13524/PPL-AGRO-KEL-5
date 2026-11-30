@@ -524,14 +524,14 @@
         return { ok: res.ok, status: res.status, json };
     }
 
-    function extractApiError(json, fallback) {
-        if (!json) return fallback;
-        if (typeof json.message === 'string' && json.message) return json.message;
-        if (Array.isArray(json.errors) && json.errors.length > 0) {
-            return json.errors.map(e => e.msg || e.message || JSON.stringify(e)).join(', ');
+    function extractApiError(json, fallback, catKey = 'bibit') {
+        if (typeof window.hidaraParseApiError === 'function') {
+            const labels = catKey === 'tanaman'
+                ? { nama: 'Nama Tanaman' }
+                : { nama_barang: 'Nama Barang', nama: 'Nama Barang' };
+            return window.hidaraParseApiError(json, fallback, labels);
         }
-        if (typeof json.detail === 'string') return json.detail;
-        return fallback;
+        return json?.message || fallback;
     }
 
     function initStockPage() {
@@ -640,14 +640,35 @@
         const inputPlantStatus = document.getElementById('inputPlantStatus');
         const inputKeterangan = document.getElementById('inputKeterangan');
 
-        function showDrawerError(message) {
+        function getStockFieldMap() {
+            return {
+                nama: inputNama,
+                nama_barang: inputNama,
+                jumlah_stok: inputJumlahStok,
+                satuan: inputSatuan,
+                stok_minimum: inputStokMinimum,
+                varietas: inputVarietas,
+                kode_tanaman: inputKodeTanaman,
+                tanggal_tanam: inputTanggal,
+                tanggal_panen: inputTanggalPanen,
+                status: inputPlantStatus,
+                keterangan: inputKeterangan,
+            };
+        }
+
+        function showDrawerError(err) {
+            if (typeof window.hidaraRenderFormError === 'function') {
+                window.hidaraRenderFormError(drawerError, err, getStockFieldMap());
+                return;
+            }
             if (!drawerError) return;
-            if (!message) {
+            const msg = typeof err === 'string' ? err : (err?.text || err?.message || '');
+            if (!msg) {
                 drawerError.classList.add('hidden');
                 drawerError.textContent = '';
                 return;
             }
-            drawerError.textContent = message;
+            drawerError.textContent = msg;
             drawerError.classList.remove('hidden');
         }
 
@@ -1035,9 +1056,42 @@
                 showDrawerError('');
 
                 if (!nama || nama.length < 2) {
-                    showDrawerError('Nama minimal 2 karakter.');
-                    inputNama.focus();
+                    showDrawerError({
+                        field: catKey === 'tanaman' ? 'nama' : 'nama_barang',
+                        label: catKey === 'tanaman' ? 'Nama Tanaman' : 'Nama Barang',
+                        message: 'Minimal 2 karakter.',
+                    });
                     return;
+                }
+
+                if (catKey === 'tanaman') {
+                    const tTanam = inputTanggal.value;
+                    const tPanen = inputTanggalPanen.value;
+                    if (!tTanam) {
+                        showDrawerError({ field: 'tanggal_tanam', label: 'Tanggal Tanam', message: 'Wajib diisi.' });
+                        return;
+                    }
+                    if (tPanen && tPanen < tTanam) {
+                        showDrawerError({ field: 'tanggal_panen', label: 'Estimasi Panen', message: 'Tidak boleh lebih awal dari Tanggal Tanam.' });
+                        return;
+                    }
+                } else {
+                    const qty = parseFloat(inputJumlahStok.value);
+                    const satuan = inputSatuan.value.trim();
+                    const minQty = inputStokMinimum.value !== '' ? parseFloat(inputStokMinimum.value) : 0;
+
+                    if (Number.isNaN(qty) || qty < 0) {
+                        showDrawerError({ field: 'jumlah_stok', label: 'Jumlah Stok', message: 'Harus berupa angka >= 0.' });
+                        return;
+                    }
+                    if (!satuan) {
+                        showDrawerError({ field: 'satuan', label: 'Satuan', message: 'Wajib diisi.' });
+                        return;
+                    }
+                    if (Number.isNaN(minQty) || minQty < 0) {
+                        showDrawerError({ field: 'stok_minimum', label: 'Batas Stok Minimum', message: 'Harus berupa angka >= 0.' });
+                        return;
+                    }
                 }
 
                 setSubmitLoading(true, mode);
@@ -1063,31 +1117,12 @@
                             await syncStockPageWithApi();
                             closeStockDrawer();
                         } else {
-                            showDrawerError(extractApiError(res.json, 'Gagal menyimpan data tanaman.'));
+                            showDrawerError(extractApiError(res.json, 'Gagal menyimpan data tanaman.', 'tanaman'));
                         }
                     } else {
                         const qty = parseFloat(inputJumlahStok.value);
                         const satuan = inputSatuan.value.trim();
                         const minQty = inputStokMinimum.value !== '' ? parseFloat(inputStokMinimum.value) : 0;
-
-                        if (Number.isNaN(qty) || qty < 0) {
-                            showDrawerError('Jumlah stok harus berupa angka >= 0.');
-                            inputJumlahStok.focus();
-                            setSubmitLoading(false, mode);
-                            return;
-                        }
-                        if (!satuan) {
-                            showDrawerError('Satuan barang wajib diisi.');
-                            inputSatuan.focus();
-                            setSubmitLoading(false, mode);
-                            return;
-                        }
-                        if (Number.isNaN(minQty) || minQty < 0) {
-                            showDrawerError('Stok minimum harus berupa angka >= 0.');
-                            inputStokMinimum.focus();
-                            setSubmitLoading(false, mode);
-                            return;
-                        }
 
                         if (mode === 'tambah') {
                             const res = await apiRequest('/stocks', {
@@ -1107,7 +1142,7 @@
                                 await syncStockPageWithApi();
                                 closeStockDrawer();
                             } else {
-                                showDrawerError(extractApiError(res.json, 'Gagal menambahkan stok barang.'));
+                                showDrawerError(extractApiError(res.json, 'Gagal menambahkan stok barang.', catKey));
                             }
                         } else {
                             const id = parseInt(editStockId.value, 10);
@@ -1130,7 +1165,7 @@
                                 await syncStockPageWithApi();
                                 closeStockDrawer();
                             } else {
-                                showDrawerError(extractApiError(res.json, 'Gagal memperbarui stok barang.'));
+                                showDrawerError(extractApiError(res.json, 'Gagal memperbarui stok barang.', catKey));
                             }
                         }
                     }

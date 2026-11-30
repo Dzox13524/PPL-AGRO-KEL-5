@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Hidara Smart Farm - Operasional Karyawan & Monitoring Hidroponik">
-    <title>@yield('title', 'Operasional Hidara') - Hidara Smart Farm</title>
+    <title>@yield('title', 'Operasional Hidara')</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
