@@ -55,14 +55,6 @@
         </div>
         <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
             <button type="button"
-                    onclick="window.openUseStockModal({ note: 'Perawatan harian / pengisian tandon' })"
-                    class="inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-[13px] font-semibold transition cursor-pointer active:scale-95 border border-amber-200/80 shadow-2xs">
-                <svg class="w-4 h-4 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                </svg>
-                <span>Pakai Barang Gudang</span>
-            </button>
-            <button type="button"
                     onclick="exportSummary()"
                     class="inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-[#eef4f8] hover:bg-[#e2edf5] text-slate-700 text-xs sm:text-[13px] font-semibold transition cursor-pointer active:scale-95 border border-slate-200/70 shadow-2xs">
                 <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -268,21 +260,23 @@
                            class="w-full pl-10 pr-4 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition">
                 </div>
 
-                <select id="bedengFilter"
-                        class="px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
-                    <option value="">Semua Tanaman</option>
-                    @foreach($dropdownPlants as $p)
-                        <option value="{{ $p['id'] }}">{{ $plantLabel($p) }}</option>
-                    @endforeach
-                </select>
+                <div class="grid grid-cols-2 sm:flex sm:items-center gap-2.5">
+                    <select id="bedengFilter"
+                            class="w-full min-w-0 sm:w-auto px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
+                        <option value="">Semua Tanaman</option>
+                        @foreach($dropdownPlants as $p)
+                            <option value="{{ $p['id'] }}">{{ $plantLabel($p) }}</option>
+                        @endforeach
+                    </select>
 
-                <select id="faseFilter"
-                        class="px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
-                    <option value="">Semua Umur</option>
-                    <option value="awal">Awal (0 - 14 Hari)</option>
-                    <option value="tengah">Pertumbuhan (15 - 25 Hari)</option>
-                    <option value="panen">Menjelang Panen (26+ Hari)</option>
-                </select>
+                    <select id="faseFilter"
+                            class="w-full min-w-0 sm:w-auto px-3 py-2 bg-[#f8fafc] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38] transition cursor-pointer">
+                        <option value="">Semua Umur</option>
+                        <option value="awal">Awal (0 - 14 Hari)</option>
+                        <option value="tengah">Pertumbuhan (15 - 25 Hari)</option>
+                        <option value="panen">Menjelang Panen (26+ Hari)</option>
+                    </select>
+                </div>
             </div>
 
             <div class="flex items-center gap-1.5 p-1 bg-gray-100 rounded-xl self-start sm:self-auto shrink-0">
@@ -473,8 +467,6 @@
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-plant-charts="{{ json_encode($plantCharts ?? [], JSON_UNESCAPED_UNICODE) ?: '{}' }}"
      data-growth-logs="{{ json_encode($growthLogs ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"></div>
-
-@include('karyawan.partials.use_stock_modal')
 
 @endsection
 

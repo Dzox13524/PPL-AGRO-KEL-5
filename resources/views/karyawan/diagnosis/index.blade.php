@@ -1544,8 +1544,8 @@
             const img = new Image();
             img.onload = () => {
                 try {
-                    if (img.naturalWidth < 64 || img.naturalHeight < 64) {
-                        resolve({ ok: false, reason: 'Resolusi foto terlalu kecil. Gunakan foto daun selada yang jelas.' });
+                    if (img.naturalWidth < 100 || img.naturalHeight < 100) {
+                        resolve({ ok: false, reason: 'Resolusi foto terlalu kecil. Gunakan foto daun selada yang jelas (minimal 100x100 piksel).' });
                         return;
                     }
                     const sampleSize = 96;
@@ -1560,35 +1560,84 @@
                     ctx.drawImage(img, 0, 0, sampleSize, sampleSize);
                     const { data } = ctx.getImageData(0, 0, sampleSize, sampleSize);
                     const totalPixels = sampleSize * sampleSize;
-                    let foliagePixels = 0;
-                    let sumV = 0;
+                    const centerMin = 18;
+                    const centerMax = sampleSize - 18;
 
-                    for (let i = 0; i < data.length; i += 4) {
+                    let greenPixels = 0;
+                    let chloroticPixels = 0;
+                    let warmPixels = 0;
+                    let bluePixels = 0;
+                    let centerTotalPixels = 0;
+                    let centerGreenPixels = 0;
+                    let centerChloroticPixels = 0;
+                    let sumV = 0;
+                    let sumV2 = 0;
+
+                    for (let idx = 0; idx < totalPixels; idx++) {
+                        const i = idx * 4;
                         const r = data[i];
                         const g = data[i + 1];
                         const b = data[i + 2];
                         const { h, s, v } = rgbToHsv(r, g, b);
                         sumV += v;
-                        const isGreenLeaf = h >= 65 && h <= 168 && s >= 0.14 && v >= 0.12;
-                        const isChloroticLeaf = h >= 28 && h < 65 && s >= 0.18 && v >= 0.18;
-                        if (isGreenLeaf || isChloroticLeaf) {
-                            foliagePixels++;
+                        sumV2 += v * v;
+
+                        const x = idx % sampleSize;
+                        const y = Math.floor(idx / sampleSize);
+                        const inCenter = x >= centerMin && x < centerMax && y >= centerMin && y < centerMax;
+                        if (inCenter) centerTotalPixels++;
+
+                        const isGreenLeaf = h >= 62 && h <= 165 && s >= 0.18 && v >= 0.14 && g > r && g >= b;
+                        const isChloroticLeaf = !isGreenLeaf && h >= 45 && h < 62 && s >= 0.22 && v >= 0.20 && g >= r * 0.85 && g > b * 1.15;
+                        const isWarmNonLeaf = (h < 42 || h > 330) && s >= 0.18 && v >= 0.20;
+                        const isBlueNonLeaf = h > 175 && h < 270 && s >= 0.22 && v >= 0.18;
+
+                        if (isGreenLeaf) {
+                            greenPixels++;
+                            if (inCenter) centerGreenPixels++;
+                        } else if (isChloroticLeaf) {
+                            chloroticPixels++;
+                            if (inCenter) centerChloroticPixels++;
+                        } else if (isWarmNonLeaf) {
+                            warmPixels++;
+                        } else if (isBlueNonLeaf) {
+                            bluePixels++;
                         }
                     }
 
                     const avgV = sumV / totalPixels;
-                    const foliageRatio = foliagePixels / totalPixels;
+                    const stdV = Math.sqrt(Math.max(0, (sumV2 / totalPixels) - (avgV * avgV)));
+                    const greenRatio = greenPixels / totalPixels;
+                    const foliageRatio = (greenPixels + chloroticPixels) / totalPixels;
+                    const centerGreenRatio = centerTotalPixels > 0 ? centerGreenPixels / centerTotalPixels : 0;
+                    const centerFoliageRatio = centerTotalPixels > 0 ? (centerGreenPixels + centerChloroticPixels) / centerTotalPixels : 0;
+                    const warmRatio = warmPixels / totalPixels;
+                    const blueRatio = bluePixels / totalPixels;
 
-                    if (avgV < 0.08) {
+                    if (avgV < 0.09) {
                         resolve({ ok: false, reason: 'Foto terlalu gelap sehingga daun selada tidak terlihat. Ambil foto di tempat yang lebih terang' });
                         return;
                     }
-                    if (avgV > 0.94 && foliageRatio < 0.10) {
+                    if (avgV > 0.93 && foliageRatio < 0.15) {
                         resolve({ ok: false, reason: 'Foto terlalu terang/polos dan bukan merupakan foto daun selada' });
                         return;
                     }
-                    if (foliageRatio < 0.08) {
-                        resolve({ ok: false, reason: 'Foto tidak terdeteksi sebagai daun selada. Pastikan foto menampilkan daun selada secara jelas sebelum melakukan diagnosis' });
+                    if (stdV < 0.025) {
+                        resolve({ ok: false, reason: 'Foto terlihat polos atau bukan foto nyata daun selada. Ambil foto daun selada secara langsung' });
+                        return;
+                    }
+                    if ((warmRatio > 0.45 && greenRatio < 0.12) || (blueRatio > 0.45 && greenRatio < 0.12)) {
+                        resolve({ ok: false, reason: 'Foto didominasi objek selain daun selada. Pastikan foto fokus pada daun selada' });
+                        return;
+                    }
+
+                    const isValidChloroticLeaf = foliageRatio >= 0.35 && centerFoliageRatio >= 0.40 && greenRatio >= 0.04;
+                    if (!isValidChloroticLeaf && (greenRatio < 0.09 || foliageRatio < 0.16)) {
+                        resolve({ ok: false, reason: 'Foto tidak terdeteksi sebagai daun selada. Pastikan area daun hijau terlihat cukup jelas pada foto' });
+                        return;
+                    }
+                    if (!isValidChloroticLeaf && (centerGreenRatio < 0.10 || centerFoliageRatio < 0.18)) {
+                        resolve({ ok: false, reason: 'Objek daun selada tidak terlihat dominan di bagian tengah foto. Arahkan kamera lebih dekat ke daun selada' });
                         return;
                     }
 
@@ -1601,7 +1650,7 @@
             };
             img.onerror = () => {
                 URL.revokeObjectURL(url);
-                resolve({ ok: false, reason: 'File gambar rusak atau tidak dapat dibaca.' });
+                resolve({ ok: false, reason: 'File gambar rusak atau tidak dapat dibaca' });
             };
             img.src = url;
         });
@@ -1613,12 +1662,29 @@
         const isImage = (file.type && file.type.startsWith('image/')) || /\.(jpg|jpeg|png)$/i.test(file.name || '');
         if (!isImage) {
             selectedPhotoFile = null;
-            showFormError({ field: 'file', label: 'Foto Daun', message: 'Format file harus berupa gambar JPG atau PNG.' });
+            showFormError({ field: 'file', label: 'Foto Daun', message: 'Format file harus berupa gambar JPG atau PNG' });
             return;
         }
         if (file.size > 5 * 1024 * 1024) {
             selectedPhotoFile = null;
-            showFormError({ field: 'file', label: 'Foto Daun', message: 'Ukuran foto maksimal 5 MB.' });
+            showFormError({ field: 'file', label: 'Foto Daun', message: 'Ukuran foto maksimal 5 MB' });
+            return;
+        }
+
+        const check = await validateLeafImageFile(file);
+        if (!check.ok) {
+            selectedPhotoFile = null;
+            const previewImg = document.getElementById('svmUploadPreviewImg');
+            if (previewImg) previewImg.removeAttribute('src');
+            document.getElementById('svmUploadPreviewWrap')?.classList.add('hidden');
+            document.getElementById('svmUploadIcon')?.classList.remove('hidden');
+            const fileEl = document.getElementById('svmFileInput');
+            const camEl = document.getElementById('svmCameraInput');
+            if (fileEl) fileEl.value = '';
+            if (camEl) camEl.value = '';
+            document.getElementById('svmUploadTitle').textContent = 'Foto bukan daun selada';
+            document.getElementById('svmFileNameLabel').textContent = 'Pilih atau ambil ulang foto daun selada';
+            showFormError({ field: 'file', label: 'Foto Daun', message: check.reason });
             return;
         }
 
@@ -1631,15 +1697,6 @@
             }
         };
         reader.readAsDataURL(file);
-
-        const check = await validateLeafImageFile(file);
-        if (!check.ok) {
-            selectedPhotoFile = null;
-            document.getElementById('svmUploadTitle').textContent = 'Foto bukan daun selada';
-            document.getElementById('svmFileNameLabel').textContent = 'Pilih atau ambil ulang foto daun selada';
-            showFormError({ field: 'file', label: 'Foto Daun', message: check.reason });
-            return;
-        }
 
         selectedPhotoFile = file;
         document.getElementById('svmUploadTitle').textContent = file.name || 'foto-daun.jpg';

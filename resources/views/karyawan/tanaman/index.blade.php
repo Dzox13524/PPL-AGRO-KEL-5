@@ -34,6 +34,14 @@
         </div>
         <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
             <button type="button"
+                    onclick="window.openUseStockModal()"
+                    class="inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-[13px] font-semibold transition cursor-pointer active:scale-95 border border-amber-200/80 shadow-2xs">
+                <span aria-hidden="true"
+                      class="w-3.5 h-3.5 sm:w-4 sm:h-4 inline-block shrink-0 bg-current"
+                      style="-webkit-mask-image: url('/icons/icon_box.png'); mask-image: url('/icons/icon_box.png'); -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center;"></span>
+                <span>Pakai Barang Gudang</span>
+            </button>
+            <button type="button"
                     onclick="exportSummary()"
                     class="inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-[#eef4f8] hover:bg-[#e2edf5] text-slate-700 text-xs sm:text-[13px] font-semibold transition cursor-pointer active:scale-95 border border-slate-200/70 shadow-2xs">
                 <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -331,8 +339,11 @@
 
 <div id="tanamanInitialData"
      class="hidden"
+     data-be-api-url="{{ config('services.backend.url') ?? '' }}"
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-diagnosis-stats="{{ json_encode($diagnosisStats ?? [], JSON_UNESCAPED_UNICODE) ?: '{}' }}"></div>
+
+@include('karyawan.partials.use_stock_modal')
 
 @endsection
 
@@ -341,7 +352,8 @@
 (function () {
     'use strict';
 
-    const configuredBeApiUrl = @json(config('services.backend.url'));
+    const initialDataEl = document.getElementById('tanamanInitialData');
+    const configuredBeApiUrl = (initialDataEl?.dataset?.beApiUrl || '').trim();
     const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
     const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
     const ACTIVE_STATUSES = ['pembibitan', 'pertumbuhan', 'siap_panen'];
@@ -353,7 +365,6 @@
         return !DELETED_STATUSES.includes(st);
     }
 
-    const initialDataEl = document.getElementById('tanamanInitialData');
     const readInitialJson = (key, fallback) => {
         const raw = initialDataEl?.dataset?.[key];
         if (!raw) return fallback;

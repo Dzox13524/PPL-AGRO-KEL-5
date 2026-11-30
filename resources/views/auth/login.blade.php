@@ -83,7 +83,7 @@
 
             {{-- Form Panel (transparent) --}}
             <div class="form-panel">
-                <form id="loginForm" method="POST" action="/login" novalidate>
+                <form id="loginForm" method="POST" action="/login" data-be-api-url="{{ config('services.backend.url') ?? '' }}" novalidate>
                     @csrf
 
                     {{-- ── STEP 1: Username ── --}}
@@ -355,7 +355,7 @@
 
         /* ── Fetch POST Login ke FastAPI BE ── */
         async function postLoginToBackend(username, password) {
-            const configuredBeApiUrl = @json(config('services.backend.url'));
+            const configuredBeApiUrl = (loginForm?.dataset?.beApiUrl || '').trim();
             const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
             const beApiUrl = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
             const res = await fetch(`${beApiUrl}/auth/login`, {

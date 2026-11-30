@@ -278,6 +278,7 @@
 
 <div id="karyawanInitialData"
      class="hidden"
+     data-be-api-url="{{ config('services.backend.url') ?? '' }}"
      data-employees="{{ json_encode($employees ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"></div>
 
 @push('scripts')
@@ -285,7 +286,7 @@
 (function() {
     'use strict';
 
-    const configuredBeApiUrl = @json(config('services.backend.url'));
+    const configuredBeApiUrl = (document.getElementById('karyawanInitialData')?.dataset?.beApiUrl || '').trim();
     const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
     const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
 

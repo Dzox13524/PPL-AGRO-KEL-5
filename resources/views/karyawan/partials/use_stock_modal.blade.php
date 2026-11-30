@@ -1,12 +1,11 @@
 {{-- Shared Modal Pemakaian Barang Gudang untuk Karyawan (Bilangan Bulat, Auto Username Akun Aktif) --}}
-<div id="useStockModal" class="fixed inset-0 z-[70] hidden" role="dialog" aria-modal="true" aria-labelledby="useStockModalTitle">
+<div id="useStockModal" data-be-api-url="{{ config('services.backend.url') ?? '' }}" class="fixed inset-0 z-[70] hidden" role="dialog" aria-modal="true" aria-labelledby="useStockModalTitle">
     <div class="fixed inset-0 bg-black/45 backdrop-blur-xs transition-opacity" onclick="window.closeUseStockModal()"></div>
     <div class="fixed inset-0 z-10 overflow-y-auto p-4 flex items-center justify-center">
         <div class="relative bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-100 text-left space-y-4">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-gray-100">
                 <div>
                     <h3 id="useStockModalTitle" class="text-base font-bold text-gray-900">Pakai Barang Gudang</h3>
-                    <p class="text-[11.5px] text-gray-500 mt-0.5">Stok berkurang dalam bilangan bulat &amp; tercatat otomatis dengan username akun aktif.</p>
                 </div>
                 <button type="button" onclick="window.closeUseStockModal()" class="text-gray-400 hover:text-gray-700 p-1.5 rounded-lg transition cursor-pointer">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -17,7 +16,7 @@
 
             <div id="useStockError" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 text-xs font-medium"></div>
 
-            <form id="useStockForm" class="space-y-4">
+            <form id="useStockForm" novalidate class="space-y-4">
                 <div>
                     <label for="useStockItemSelect" class="block text-xs font-semibold text-gray-700 mb-1.5">
                         Barang Gudang <span class="text-rose-500">*</span>
@@ -26,10 +25,6 @@
                             class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#0e5f38]/20 focus:border-[#0e5f38]">
                         <option value="">Memuat daftar barang tersedia...</option>
                     </select>
-                    <div id="useStockAvailWrap" class="hidden mt-1.5 flex items-center justify-between text-[11px] text-gray-500">
-                        <span>Stok tersedia saat ini:</span>
-                        <span id="useStockAvailText" class="font-bold text-emerald-700">-</span>
-                    </div>
                 </div>
 
                 <div>
@@ -53,7 +48,6 @@
                         <button type="button" id="btnUseStockPlus"
                                 class="w-10 h-10 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 font-bold text-base transition cursor-pointer shrink-0">+</button>
                     </div>
-                    <p class="text-[11px] text-gray-400 mt-1">Masukkan bilangan bulat positif (contoh: 1, 10, 50).</p>
                 </div>
 
                 <div>
@@ -88,7 +82,7 @@
 (function () {
     'use strict';
 
-    const configuredBeApiUrl = @json(config('services.backend.url'));
+    const configuredBeApiUrl = (document.getElementById('useStockModal')?.dataset?.beApiUrl || '').trim();
     const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
     const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
 
@@ -123,15 +117,21 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
     }
 
+    const MAX_REASONABLE_QTY = 10000;
+
     function getMaxWholeQty(item) {
         const raw = Number(item?.jumlah_stok || 0);
         return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
     }
 
+    function getAllowedMaxQty(item) {
+        if (!item) return MAX_REASONABLE_QTY;
+        return Math.min(getMaxWholeQty(item), MAX_REASONABLE_QTY);
+    }
+
     function updateSelectedStockMeta() {
         const sel = document.getElementById('useStockItemSelect');
         const availWrap = document.getElementById('useStockAvailWrap');
-        const availText = document.getElementById('useStockAvailText');
         const unitBadge = document.getElementById('useStockUnitBadge');
         const qtyInput = document.getElementById('useStockQty');
         const submitBtn = document.getElementById('btnSubmitUseStock');
@@ -141,21 +141,22 @@
         if (!selected) {
             availWrap?.classList.add('hidden');
             if (unitBadge) unitBadge.textContent = 'unit';
-            qtyInput.removeAttribute('max');
+            qtyInput.max = String(MAX_REASONABLE_QTY);
             if (submitBtn) submitBtn.disabled = true;
             return;
         }
 
         const maxWhole = getMaxWholeQty(selected);
+        const maxAllowed = getAllowedMaxQty(selected);
         const unit = selected.satuan || 'unit';
         availWrap?.classList.remove('hidden');
         if (availText) availText.textContent = `${maxWhole} ${unit}`;
         if (unitBadge) unitBadge.textContent = unit;
-        if (maxWhole >= 1) {
-            qtyInput.max = String(maxWhole);
+        if (maxAllowed >= 1) {
+            qtyInput.max = String(maxAllowed);
             const cur = parseInt(qtyInput.value || '1', 10);
             if (!Number.isFinite(cur) || cur < 1) qtyInput.value = '1';
-            else if (cur > maxWhole) qtyInput.value = String(maxWhole);
+            else if (cur > maxAllowed) qtyInput.value = String(maxAllowed);
             if (submitBtn) submitBtn.disabled = false;
         } else {
             qtyInput.max = '0';
@@ -189,27 +190,74 @@
         updateSelectedStockMeta();
     }
 
+    async function fetchStocksEndpoint(path, token) {
+        const res = await fetch(`${BE_API_URL}${path}`, {
+            headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` },
+        });
+        if (res.status === 401) {
+            window.location.href = '/login';
+            return { unauthorized: true };
+        }
+        const json = await res.json().catch(() => ({}));
+        const list = Array.isArray(json?.data)
+            ? json.data
+            : (Array.isArray(json?.data?.items) ? json.data.items : null);
+        return { unauthorized: false, ok: res.ok, status: res.status, json, list };
+    }
+
     async function loadAvailableStocks(preferredId) {
         const token = getCookie('hidara_token');
         if (!token) {
             window.location.href = '/login';
             return;
         }
+
+        let loaded = false;
+        let lastErrorJson = null;
+
         try {
-            const res = await fetch(`${BE_API_URL}/stocks/available?per_page=100`, {
-                headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` },
-            });
-            if (res.status === 401) {
-                window.location.href = '/login';
+            const primary = await fetchStocksEndpoint('/stocks/available?per_page=100', token);
+            if (primary.unauthorized) return;
+
+            if (primary.ok && Array.isArray(primary.list) && primary.list.length > 0) {
+                availableStocks = primary.list;
+                loaded = true;
+            } else {
+                lastErrorJson = primary.ok ? null : primary.json;
+                const fallback = await fetchStocksEndpoint('/stocks?per_page=100', token);
+                if (fallback.unauthorized) return;
+
+                if (fallback.ok && Array.isArray(fallback.list)) {
+                    availableStocks = fallback.list;
+                    loaded = true;
+                } else if (primary.ok && Array.isArray(primary.list)) {
+                    availableStocks = primary.list;
+                    loaded = true;
+                } else {
+                    lastErrorJson = fallback.json || lastErrorJson;
+                }
+            }
+
+            if (!loaded && availableStocks.length === 0) {
+                const msg = typeof window.hidaraParseApiError === 'function'
+                    ? window.hidaraParseApiError(lastErrorJson, 'Gagal memuat daftar barang gudang.').text
+                    : (lastErrorJson?.message || lastErrorJson?.detail || 'Gagal memuat daftar barang gudang.');
+                showError(msg);
+                const sel = document.getElementById('useStockItemSelect');
+                if (sel) sel.innerHTML = '<option value="">Gagal memuat daftar barang gudang</option>';
+                updateSelectedStockMeta();
                 return;
             }
-            const json = await res.json().catch(() => ({}));
-            if (res.ok && Array.isArray(json?.data)) {
-                availableStocks = json.data;
-            }
         } catch (_) {
-            // Keep existing fallback items if offline
+            if (availableStocks.length === 0) {
+                showError('Tidak dapat terhubung ke server untuk memuat daftar barang gudang.');
+                const sel = document.getElementById('useStockItemSelect');
+                if (sel) sel.innerHTML = '<option value="">Gagal memuat daftar barang gudang</option>';
+                updateSelectedStockMeta();
+                return;
+            }
         }
+
         renderSelectOptions(preferredId);
     }
 
@@ -222,8 +270,13 @@
         const noteInput = document.getElementById('useStockNote');
         if (!modal || !qtyInput || !noteInput) return;
 
+        const DEFAULT_NOTE_PLACEHOLDER = 'Contoh: Pengisian tandon A / perawatan harian';
+
         qtyInput.value = String(Math.max(1, parseInt(opts.defaultQty ?? 1, 10) || 1));
-        noteInput.value = opts.note ? String(opts.note) : '';
+        noteInput.value = '';
+        noteInput.placeholder = opts.note
+            ? `Contoh: ${String(opts.note).replace(/^Contoh:\s*/i, '')}`
+            : DEFAULT_NOTE_PLACEHOLDER;
 
         if (opts.stockId && opts.itemName) {
             const existingIdx = availableStocks.findIndex(s => Number(s.id) === Number(opts.stockId));
@@ -265,16 +318,61 @@
             updateSelectedStockMeta();
         });
 
+        qtyInput?.addEventListener('keydown', (ev) => {
+            if (['-', '+', '.', ',', 'e', 'E'].includes(ev.key)) {
+                ev.preventDefault();
+            }
+        });
+
+        qtyInput?.addEventListener('input', () => {
+            const cleaned = String(qtyInput.value || '').replace(/\D+/g, '');
+            if (cleaned !== qtyInput.value) {
+                qtyInput.value = cleaned;
+            }
+            if (!cleaned) {
+                showError('');
+                return;
+            }
+            const selected = availableStocks.find(s => Number(s.id) === Number(sel?.value));
+            const maxAllowed = getAllowedMaxQty(selected);
+            const num = parseInt(cleaned, 10);
+            if (num < 1) {
+                qtyInput.value = maxAllowed >= 1 ? '1' : '0';
+                showError('Jumlah pemakaian minimal 1.');
+                return;
+            }
+            if (maxAllowed >= 1 && num > maxAllowed) {
+                qtyInput.value = String(maxAllowed);
+                const unit = selected?.satuan || 'unit';
+                showError(selected && maxAllowed < MAX_REASONABLE_QTY
+                    ? `Jumlah melebihi stok tersedia (maksimal ${maxAllowed} ${unit}).`
+                    : `Jumlah pemakaian tidak masuk akal (maksimal ${maxAllowed} ${unit}).`);
+                return;
+            }
+            showError('');
+        });
+
+        qtyInput?.addEventListener('blur', () => {
+            const selected = availableStocks.find(s => Number(s.id) === Number(sel?.value));
+            const maxAllowed = getAllowedMaxQty(selected);
+            const num = parseInt(String(qtyInput.value || '').trim(), 10);
+            if (maxAllowed >= 1 && (!Number.isFinite(num) || num < 1)) {
+                qtyInput.value = '1';
+            }
+        });
+
         minusBtn?.addEventListener('click', () => {
+            showError('');
             const cur = parseInt(qtyInput?.value || '1', 10) || 1;
             if (qtyInput) qtyInput.value = String(Math.max(1, cur - 1));
         });
 
         plusBtn?.addEventListener('click', () => {
+            showError('');
             const cur = parseInt(qtyInput?.value || '1', 10) || 0;
             const selected = availableStocks.find(s => Number(s.id) === Number(sel?.value));
-            const maxWhole = selected ? getMaxWholeQty(selected) : 999999;
-            if (qtyInput) qtyInput.value = String(Math.min(Math.max(1, maxWhole), cur + 1));
+            const maxAllowed = getAllowedMaxQty(selected);
+            if (qtyInput) qtyInput.value = String(Math.min(Math.max(1, maxAllowed), cur + 1));
         });
 
         form?.addEventListener('submit', async (ev) => {
@@ -299,6 +397,11 @@
             const maxWhole = getMaxWholeQty(selected);
             if (qty > maxWhole) {
                 showError(`Jumlah melebihi sisa stok tersedia (${maxWhole} ${selected.satuan || 'unit'}).`);
+                qtyInput?.focus();
+                return;
+            }
+            if (qty > MAX_REASONABLE_QTY) {
+                showError(`Jumlah pemakaian tidak masuk akal (maksimal ${MAX_REASONABLE_QTY} ${selected.satuan || 'unit'} per transaksi).`);
                 qtyInput?.focus();
                 return;
             }
