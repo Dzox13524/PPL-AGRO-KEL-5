@@ -131,7 +131,6 @@
 
     function updateSelectedStockMeta() {
         const sel = document.getElementById('useStockItemSelect');
-        const availWrap = document.getElementById('useStockAvailWrap');
         const unitBadge = document.getElementById('useStockUnitBadge');
         const qtyInput = document.getElementById('useStockQty');
         const submitBtn = document.getElementById('btnSubmitUseStock');
@@ -139,7 +138,6 @@
 
         const selected = availableStocks.find(s => Number(s.id) === Number(sel.value));
         if (!selected) {
-            availWrap?.classList.add('hidden');
             if (unitBadge) unitBadge.textContent = 'unit';
             qtyInput.max = String(MAX_REASONABLE_QTY);
             if (submitBtn) submitBtn.disabled = true;
@@ -149,8 +147,6 @@
         const maxWhole = getMaxWholeQty(selected);
         const maxAllowed = getAllowedMaxQty(selected);
         const unit = selected.satuan || 'unit';
-        availWrap?.classList.remove('hidden');
-        if (availText) availText.textContent = `${maxWhole} ${unit}`;
         if (unitBadge) unitBadge.textContent = unit;
         if (maxAllowed >= 1) {
             qtyInput.max = String(maxAllowed);
