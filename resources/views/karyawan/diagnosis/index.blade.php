@@ -538,8 +538,6 @@
      data-plants="{{ json_encode($plants ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"
      data-diagnoses="{{ json_encode($diagnoses ?? [], JSON_UNESCAPED_UNICODE) ?: '[]' }}"></div>
 
-@include('karyawan.partials.use_stock_modal')
-
 @endsection
 
 @push('scripts')
@@ -964,12 +962,6 @@
             const statusText = isAvail
                 ? (qtyText ? `Tersedia (${qtyText})` : 'Tersedia')
                 : (r.inventory_name ? 'Stok Habis' : 'Perlu Beli');
-            const wholeAvail = Math.floor(Number(r.jumlah_stok || 0));
-            const diagId = Number(item?.id || 0);
-            const invId = Number(r.inventory_item_id || 0);
-            const useBtnHtml = (isAvail && invId > 0 && wholeAvail >= 1)
-                ? `<button type="button" onclick="event.stopPropagation(); window.useDiagnosisStockItem(${invId}, ${diagId})" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#0e5f38] hover:bg-[#0b4e2e] text-white transition cursor-pointer active:scale-95 shrink-0">Pakai</button>`
-                : '';
 
             return `
                 <div class="flex items-center justify-between gap-2 px-3 py-2.5">
@@ -977,12 +969,9 @@
                         <span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span>
                         <span class="text-xs font-semibold text-gray-800 truncate">${esc(title)}</span>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${badgeCls}">
-                            ${esc(statusText)}
-                        </span>
-                        ${useBtnHtml}
-                    </div>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold border shrink-0 ${badgeCls}">
+                        ${esc(statusText)}
+                    </span>
                 </div>
             `;
         }).join('');
@@ -2237,52 +2226,6 @@
             resetId: 'btnDetailZoomReset',
         });
     }
-
-    window.useDiagnosisStockItem = function (stockId, diagId) {
-        const targetItem = diagnosesData.find(d => Number(d.id) === Number(diagId)) || activeDiagnosis;
-        const recs = Array.isArray(targetItem?.stock_recommendations) ? targetItem.stock_recommendations : [];
-        const rec = recs.find(r => Number(r.inventory_item_id) === Number(stockId));
-        const plantName = targetItem ? formatPlantName(targetItem) : 'Tanaman';
-        const diagLabel = targetItem ? formatDiagLabel(targetItem.kelas_diagnosis) : 'Diagnosis';
-
-        if (typeof window.openUseStockModal !== 'function') return;
-        window.openUseStockModal({
-            stockId: Number(stockId),
-            itemName: rec?.inventory_name || rec?.product_name || 'Barang Gudang',
-            availableQty: Number(rec?.jumlah_stok ?? 1),
-            unit: rec?.satuan || 'unit',
-            note: `Penanganan ${diagLabel} pada ${plantName}`,
-            onSuccess: (resData) => {
-                const newQty = Number(resData?.sisa_stok ?? 0);
-                const newLow = Boolean(resData?.is_low_stock);
-                const updateRecs = item => {
-                    if (!item || !Array.isArray(item.stock_recommendations)) return item;
-                    return {
-                        ...item,
-                        stock_recommendations: item.stock_recommendations.map(r => {
-                            if (Number(r.inventory_item_id) !== Number(stockId)) return r;
-                            return {
-                                ...r,
-                                jumlah_stok: newQty,
-                                available: newQty > 0,
-                                is_low_stock: newLow,
-                            };
-                        }),
-                    };
-                };
-                diagnosesData = diagnosesData.map(updateRecs);
-                if (activeDiagnosis) {
-                    activeDiagnosis = updateRecs(activeDiagnosis);
-                    renderResultPanel(activeDiagnosis);
-                }
-                const detailModal = document.getElementById('diagDetailModal');
-                if (detailModal && !detailModal.classList.contains('hidden')) {
-                    const updatedTarget = diagnosesData.find(d => Number(d.id) === Number(targetItem?.id)) || activeDiagnosis;
-                    if (updatedTarget) showModalForItem(updatedTarget);
-                }
-            },
-        });
-    };
 
     window.openActiveDiagnosisModal = function () {
         if (activeDiagnosis) showModalForItem(activeDiagnosis);
