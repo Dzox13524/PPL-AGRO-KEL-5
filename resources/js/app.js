@@ -946,3 +946,90 @@ window.hidaraRenderFormError = function (boxEl, errorInput, fieldElementMap = {}
         boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 };
+
+/* --------------------------------------------------------------------------
+ * Progressive Web App (Service Worker, Install Prompt & Offline Banner)
+ * -------------------------------------------------------------------------- */
+(function initPwa() {
+    let deferredInstallPrompt = null;
+
+    function isRunningStandalone() {
+        return Boolean(
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            window.navigator.standalone === true
+        );
+    }
+
+    function toggleInstallButtons(visible) {
+        document.querySelectorAll('[data-pwa-install]').forEach((btn) => {
+            btn.classList.toggle('hidden', !visible);
+            btn.classList.toggle('flex', visible && !btn.dataset.pwaInline);
+            btn.classList.toggle('inline-flex', visible && btn.dataset.pwaInline === 'true');
+        });
+    }
+
+    function ensureOfflineBanner() {
+        let banner = document.getElementById('hidaraOfflineBanner');
+        if (banner) return banner;
+        banner = document.createElement('div');
+        banner.id = 'hidaraOfflineBanner';
+        banner.setAttribute('role', 'status');
+        banner.setAttribute('aria-live', 'polite');
+        banner.className = 'hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] items-center gap-2 px-4 py-2.5 rounded-full bg-amber-950/90 text-amber-100 text-xs font-medium shadow-lg backdrop-blur border border-amber-400/30';
+        banner.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>Koneksi terputus &mdash; mode offline</span>';
+        document.body.appendChild(banner);
+        return banner;
+    }
+
+    function syncOnlineState() {
+        const isOffline = navigator.onLine === false;
+        const banner = document.getElementById('hidaraOfflineBanner') || (isOffline ? ensureOfflineBanner() : null);
+        if (!banner) return;
+        banner.classList.toggle('hidden', !isOffline);
+        banner.classList.toggle('flex', isOffline);
+    }
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        if (isRunningStandalone()) return;
+        deferredInstallPrompt = event;
+        toggleInstallButtons(true);
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        toggleInstallButtons(false);
+    });
+
+    document.addEventListener('click', async (event) => {
+        const trigger = event.target instanceof Element ? event.target.closest('[data-pwa-install]') : null;
+        if (!trigger || !deferredInstallPrompt) return;
+
+        trigger.disabled = true;
+        try {
+            await deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                toggleInstallButtons(false);
+            }
+        } catch (_) {
+        } finally {
+            deferredInstallPrompt = null;
+            trigger.disabled = false;
+        }
+    });
+
+    window.addEventListener('online', syncOnlineState);
+    window.addEventListener('offline', syncOnlineState);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncOnlineState, { once: true });
+    } else {
+        syncOnlineState();
+    }
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+        }, { once: true });
+    }
+})();

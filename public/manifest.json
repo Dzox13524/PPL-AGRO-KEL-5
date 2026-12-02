@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "Hidara Smart Farm",
+  "short_name": "Hidara",
+  "description": "Sistem cerdas pertanian hidroponik, manajemen stok, monitoring pertumbuhan, dan diagnosis penyakit selada.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#1a9e5f",
+  "background_color": "#f0faf5",
+  "lang": "id",
+  "dir": "ltr",
+  "categories": ["productivity", "business", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

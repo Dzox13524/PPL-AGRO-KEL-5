@@ -59,6 +59,15 @@
 
     {{-- Bottom Section --}}
     <div class="p-4 space-y-2.5">
+        <button type="button"
+                data-pwa-install
+                class="hidden w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#147a46] rounded-xl p-3 items-center gap-2.5 text-[12.5px] font-semibold transition cursor-pointer active:scale-98">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+            </svg>
+            <span>Install Aplikasi</span>
+        </button>
+
         {{-- Logout Button / Link --}}
         <form method="POST" action="/logout" id="logoutFormKaryawan">
             @csrf

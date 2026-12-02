@@ -354,7 +354,7 @@
 
     const initialDataEl = document.getElementById('tanamanInitialData');
     const configuredBeApiUrl = (initialDataEl?.dataset?.beApiUrl || '').trim();
-    const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
+    const apiHost = window.location.hostname || 'localhost';
     const BE_API_URL = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
     const ACTIVE_STATUSES = ['pembibitan', 'pertumbuhan', 'siap_panen'];
     const DELETED_STATUSES = ['deleted', 'dihapus', 'nonaktif', 'inactive'];

@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('layouts.pwa-head')
     @include('layouts.vt-head')
 </head>
 <body class="h-full font-sans bg-[#f0faf5] text-[#1a2e24] antialiased overflow-x-hidden">
@@ -237,6 +238,18 @@
                 </form>
             </div>
 
+            <div class="mt-6">
+                <button type="button"
+                        data-pwa-install
+                        data-pwa-inline="true"
+                        class="hidden items-center gap-2 px-4 py-2 rounded-full bg-white/85 hover:bg-white border border-[#d0e8db] text-[#147a46] text-xs font-semibold shadow-xs transition cursor-pointer active:scale-95">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+                    </svg>
+                    <span>Install Aplikasi Hidara</span>
+                </button>
+            </div>
+
         </div>
     </main>
     </div>
@@ -356,7 +369,7 @@
         /* ── Fetch POST Login ke FastAPI BE ── */
         async function postLoginToBackend(username, password) {
             const configuredBeApiUrl = (loginForm?.dataset?.beApiUrl || '').trim();
-            const apiHost = window.location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
+            const apiHost = window.location.hostname || 'localhost';
             const beApiUrl = (configuredBeApiUrl || `http://${apiHost}:8000/api/v1`).replace(/\/+$/, '');
             const res = await fetch(`${beApiUrl}/auth/login`, {
                 method: 'POST',
